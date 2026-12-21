@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon, empty_row, csrf %}
+{% block title %}Barang Masuk &middot; {{ settings.app_name }}{% endblock %}
+{% block page_title %}Barang Masuk{% endblock %}
+{% block page_subtitle %}Pencatatan penerimaan barang persediaan{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h2>Barang Masuk</h2>
+    <p>Catat penerimaan barang ATK. Setiap transaksi menambah stok dan tercatat permanen dalam riwayat.</p>
+  </div>
+  <div class="page-actions">
+    {% if can('stock.manage') %}<a class="btn outline" href="{{ url_for('stock.index') }}">{{ icon('stock') }}Manajemen Stok</a>{% endif %}
+    {% if can('stock.history') %}<a class="btn outline" href="{{ url_for('stock.history', jenis='IN') }}">{{ icon('history') }}Riwayat Masuk</a>{% endif %}
+  </div>
+</div>
+
+<div class="grid-wide">
+  <div class="panel">
+    <div class="panel-head">
+      <div>
+        <h3>Form Barang Masuk</h3>
+        <p class="panel-sub">ID transaksi dibuat otomatis oleh sistem.</p>
+      </div>
+    </div>
+    {% if items %}
+    <form method="post" action="{{ url_for('stock.stock_in') }}" novalidate>
+      {{ csrf() }}
+      <input type="hidden" name="form_token" value="{{ form_token }}">
+      <div class="formgrid">
+        <div class="field full">
+          <label for="inItem">Nama Barang <span class="req">*</span></label>
+          <select id="inItem" name="item_id" required>
+            <option value="">&mdash; Pilih barang &mdash;</option>
+            {% for it in items %}
+            <option value="{{ it.id }}"{% if selected_item_id == it.id %} selected{% endif %}>{{ it.name }} ({{ it.code }}) &mdash; stok {{ it.stock }} {{ it.unit }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label for="inQty">Jumlah Barang <span class="req" id="inQtyUnit"></span> <span class="req">*</span></label>
+          <input id="inQty" name="quantity" type="number" min="1" step="1" required inputmode="numeric" placeholder="Contoh: 10">
+          <span class="field-hint">Satuan mengikuti barang yang dipilih.</span>
+        </div>
+        <div class="field">
+          <label for="inDate">Tanggal Masuk <span class="req">*</span></label>
+          <input id="inDate" name="trx_date" type="date" required max="{{ max_date }}" value="{{ max_date }}">
+          <span class="field-hint">Tidak boleh melebihi hari ini.</span>
+        </div>
+        <div class="field full">
+          <label for="inSource">Sumber Barang <span class="req">*</span></label>
+          <input id="inSource" name="source" required maxlength="150" placeholder="Contoh: Pembelian APBN, Hibah, atau Pengadaan Triwulan IV">
+        </div>
+        <div class="field full">
+          <label for="inNotes">Keterangan <span class="muted" style="font-weight:500">(opsional)</span></label>
+          <textarea id="inNotes" name="notes" maxlength="500" placeholder="Nomor dokumen penerimaan, nama pemasok, atau catatan lain."></textarea>
+        </div>
+      </div>
+      <div class="actions">
+        <button type="submit" class="btn">{{ icon('check') }}Simpan Barang Masuk</button>
+        <a class="btn light" href="{{ url_for('stock.stock_in') }}">Bersihkan</a>
+      </div>
+    </form>
+    {% else %}
+    <div class="alert warn mb-0">{{ icon('alert') }}<span>Belum ada barang aktif yang dapat dicatat barang masuknya. {% if can('items.manage') %}Tambahkan atau aktifkan barang di menu <a href="{{ url_for('admin.items') }}">Data Barang</a>.{% endif %}</span></div>
+    {% endif %}
+  </div>
+
+  <div class="stack">
+    <div class="panel">
+      <h3>Ketentuan Pencatatan</h3>
+      <ul style="margin:10px 0 0;padding-left:19px;color:#4d6054;font-size:12.5px;line-height:1.7">
+        <li>Stok bertambah otomatis sebesar jumlah yang dicatat.</li>
+        <li>Nilai stok sebelum dan sesudah tersimpan di riwayat.</li>
+        <li>Petugas pencatat diambil dari akun yang sedang login.</li>
+        <li>ID transaksi berformat <b>TRX-IN-TANGGAL-NOMOR</b>.</li>
+        <li>Transaksi tidak dapat dihapus; riwayat tetap utuh.</li>
+      </ul>
+    </div>
+    <div class="panel-note">
+      {{ icon('info') }}
+      <span>Formulir memiliki token sekali pakai. Kiriman ganda akibat klik dua kali atau muat ulang halaman akan ditolak.</span>
+    </div>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-head">
+    <div>
+      <h3>Barang Masuk Terbaru</h3>
+      <p class="panel-sub">Delapan transaksi barang masuk terakhir.</p>
+    </div>
+    {% if can('stock.history') %}<a class="btn small outline" href="{{ url_for('stock.history', jenis='IN') }}">Lihat semua {{ icon('chevron-right') }}</a>{% endif %}
+  </div>
+  <div class="tablewrap">
+    <table class="data">
+      <thead><tr><th>Transaksi</th><th>Nama Barang</th><th class="num">Jumlah</th><th>Sumber Barang</th><th>Petugas Pencatat</th></tr></thead>
+      <tbody>
+        {% for t in recent %}
+        <tr>
+          <td><span class="cell-main">{{ t.trx_code }}</span><span class="cell-sub">{{ t.trx_date|tanggal }}</span></td>
+          <td class="wrap"><span class="cell-main">{{ t.item_name }}</span></td>
+          <td class="num"><b>+{{ t.quantity }}</b> {{ t.unit }}<span class="cell-sub">Stok menjadi {{ t.stock_after }}</span></td>
+          <td class="wrap" style="max-width:250px">{{ t.source or '-' }}</td>
+          <td>{{ t.officer_name }}</td>
+        </tr>
+        {% else %}
+        {{ empty_row(5, 'Belum ada transaksi barang masuk.') }}
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

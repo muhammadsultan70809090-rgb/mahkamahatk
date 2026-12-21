@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon %}
+{% block title %}Laporan ATK &middot; {{ settings.app_name }}{% endblock %}
+{% block page_title %}Laporan ATK{% endblock %}
+{% block page_subtitle %}Laporan persediaan, transaksi, dan permintaan{% endblock %}
+
+{% block content %}
+<div class="page-head no-print">
+  <div>
+    <h2>Laporan Pengelolaan ATK</h2>
+    <p>Buat laporan berdasarkan jenis, periode, kategori, barang, dan unit kerja. Cetak langsung atau ekspor ke PDF dan Excel.</p>
+  </div>
+  <div class="page-actions">
+    <button type="button" class="btn outline" data-print>{{ icon('printer') }}Cetak</button>
+    <a class="btn red" href="{{ url_for('reports.export_pdf', **export_args) }}">{{ icon('file') }}Ekspor PDF</a>
+    <a class="btn" href="{{ url_for('reports.export_excel', **export_args) }}">{{ icon('download') }}Ekspor Excel</a>
+  </div>
+</div>
+
+<div class="panel no-print">
+  <form method="get" action="{{ url_for('reports.index') }}" class="filter-bar">
+    <div class="field wide">
+      <label for="repKind">Jenis Laporan</label>
+      <select id="repKind" name="jenis">
+        {% for key, label in report_types.items() %}
+        <option value="{{ key }}"{% if selected.jenis == key %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field narrow">
+      <label for="repFrom">Dari Tanggal</label>
+      <input id="repFrom" name="dari" type="date" value="{{ selected.dari }}" max="{{ max_date }}">
+    </div>
+    <div class="field narrow">
+      <label for="repTo">Sampai Tanggal</label>
+      <input id="repTo" name="sampai" type="date" value="{{ selected.sampai }}" max="{{ max_date }}">
+    </div>
+    <div class="field narrow">
+      <label for="repCat">Kategori</label>
+      <select id="repCat" name="kategori">
+        <option value="">Semua kategori</option>
+        {% for c in categories %}<option value="{{ c.id }}"{% if selected.kategori|string == c.id|string %} selected{% endif %}>{{ c.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field narrow">
+      <label for="repItem">Barang</label>
+      <select id="repItem" name="barang">
+        <option value="">Semua barang</option>
+        {% for it in items %}<option value="{{ it.id }}"{% if selected.barang|string == it.id|string %} selected{% endif %}>{{ it.code }} &mdash; {{ it.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field narrow">
+      <label for="repUnit">Unit Kerja</label>
+      <select id="repUnit" name="unit">
+        <option value="">Semua unit</option>
+        {% for u in units %}<option value="{{ u.id }}"{% if selected.unit|string == u.id|string %} selected{% endif %}>{{ u.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="filter-actions">
+      <button type="submit" class="btn">{{ icon('filter') }}Tampilkan</button>
+      <a class="btn light" href="{{ url_for('reports.index') }}">Reset</a>
+    </div>
+  </form>
+  <p class="field-hint" style="margin-top:10px;margin-bottom:0">Filter tanggal berlaku untuk tanggal permintaan atau tanggal transaksi. Filter unit kerja berlaku untuk laporan barang keluar, permintaan, persetujuan, dan penggunaan; filter tanggal dan unit tidak membatasi laporan stok.</p>
+</div>
+
+<div class="panel report-panel" id="reportPanel">
+  <div class="print-only print-header">
+    <img src="{{ logo_url }}" alt="Logo {{ settings.institution_name }}">
+    <div>
+      <h1>{{ settings.institution_name }}</h1>
+      <p>{{ settings.institution_address }}{% if settings.institution_phone %} &middot; Telp. {{ settings.institution_phone }}{% endif %}{% if settings.institution_email %} &middot; {{ settings.institution_email }}{% endif %}</p>
+      <p><b>{{ report.title }}</b> &mdash; Periode: {{ report.period }}</p>
+    </div>
+  </div>
+
+  <div class="panel-head">
+    <div>
+      <h3>{{ report.title }}</h3>
+      <p class="panel-sub">Ringkasan data sesuai filter yang dipilih.</p>
+    </div>
+    <span class="pill green"><span class="pill-dot"></span>{{ report.rows|length }} baris</span>
+  </div>
+
+  <div class="report-meta">
+    {% for f in report.filters %}
+    <span><b>{{ f.label }}:</b> {{ f.value }}</span>
+    {% endfor %}
+    <span><b>Dicetak:</b> {{ format_date_long(today) }}</span>
+  </div>
+
+  {% if report.summary %}
+  <div class="report-summary">
+    {% for s in report.summary %}
+    <div class="report-stat"><small>{{ s.label }}</small><b>{{ s.value }}</b></div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% if report.note %}<p class="field-hint" style="margin-bottom:10px">{{ report.note }}</p>{% endif %}
+
+  <div class="tablewrap">
+    <table class="data report-table">
+      <thead>
+        <tr>
+          {% for col in report.columns %}<th class="{{ 'num' if col.type == 'int' else '' }}">{{ col.label }}</th>{% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in report.rows %}
+        <tr>
+          {% for col in report.columns %}
+          {% set value = row.get(col.key, '-') %}
+          <td class="{{ 'num' if col.type == 'int' else 'wrap' }}">{% if col.type == 'int' %}<b>{{ value|angka }}</b>{% else %}{{ value if value not in (None, '') else '-' }}{% endif %}</td>
+          {% endfor %}
+        </tr>
+        {% else %}
+        <tr><td colspan="{{ report.columns|length }}" class="empty">Tidak ada data yang sesuai dengan filter yang dipilih.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <p class="field-hint mt-12" style="margin-bottom:0">Sumber data: database {{ settings.app_name }}. Gunakan tombol <b>Ekspor PDF</b> untuk berkas siap arsip, <b>Ekspor Excel</b> untuk pengolahan lanjutan, atau <b>Cetak</b> untuk mencetak halaman ini.</p>
+</div>
+{% endblock %}

@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon, empty_row, csrf %}
+{% block title %}Manajemen Pengguna &middot; {{ settings.app_name }}{% endblock %}
+{% block page_title %}Manajemen Pengguna{% endblock %}
+{% block page_subtitle %}Kelola akun, peran, unit kerja, dan status aktif pengguna{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h2>Manajemen Pengguna</h2>
+    <p>Buat akun baru, tetapkan peran dan unit kerja, reset password, serta aktifkan atau nonaktifkan akun.</p>
+  </div>
+  <div class="page-actions">
+    <button type="button" class="btn" data-user-add>{{ icon('plus') }}Tambah Pengguna</button>
+  </div>
+</div>
+
+<div class="stats stats-3">
+  <div class="stat">
+    <span class="stat-icon">{{ icon('users') }}</span>
+    <div class="stat-body"><small>Total Pengguna</small><strong>{{ summary.total|int }}</strong></div>
+  </div>
+  <div class="stat">
+    <span class="stat-icon">{{ icon('check-circle') }}</span>
+    <div class="stat-body"><small>Akun Aktif</small><strong>{{ summary.active|int }}</strong></div>
+  </div>
+  <div class="stat red">
+    <span class="stat-icon">{{ icon('x-circle') }}</span>
+    <div class="stat-body"><small>Akun Nonaktif</small><strong>{{ summary.inactive|int }}</strong></div>
+  </div>
+</div>
+
+<div class="panel">
+  <form method="get" action="{{ url_for('system.users') }}" class="filter-bar">
+    <div class="field wide">
+      <label for="userQ">Cari Pengguna</label>
+      <input id="userQ" name="q" type="search" value="{{ q }}" maxlength="100" placeholder="Nama lengkap, username, atau NIP">
+    </div>
+    <div class="field narrow">
+      <label for="userRoleFilter">Peran</label>
+      <select id="userRoleFilter" name="peran">
+        <option value="">Semua peran</option>
+        {% for r in roles %}<option value="{{ r.id }}"{% if role_filter == r.id %} selected{% endif %}>{{ r.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="filter-actions">
+      <button type="submit" class="btn">{{ icon('filter') }}Terapkan</button>
+      <a class="btn light" href="{{ url_for('system.users') }}">Reset</a>
+    </div>
+  </form>
+</div>
+
+<div class="panel">
+  <div class="panel-head">
+    <div>
+      <h3>Daftar Akun</h3>
+      <p class="panel-sub">Akun yang sudah memiliki riwayat transaksi tidak dapat dihapus; nonaktifkan akun tersebut untuk menjaga riwayat tetap utuh.</p>
+    </div>
+  </div>
+  <div class="tablewrap">
+    <table class="data">
+      <thead><tr><th>Pengguna</th><th>Unit Kerja</th><th>Peran</th><th>Status</th><th>Login Terakhir</th><th>Aksi</th></tr></thead>
+      <tbody>
+        {% for u in users %}
+        <tr>
+          <td><span class="cell-main">{{ u.full_name }}{% if u.id == current_user.id %} <span class="pill gold" style="margin-left:4px">Anda</span>{% endif %}</span><span class="cell-sub">@{{ u.username }}{% if u.nip %} &middot; NIP: {{ u.nip }}{% endif %}</span></td>
+          <td>{{ u.unit_name or '-' }}</td>
+          <td><span class="pill gray">{{ u.role_name }}</span></td>
+          <td>{% if u.is_active %}<span class="pill green"><span class="pill-dot"></span>Aktif</span>{% else %}<span class="pill gray"><span class="pill-dot"></span>Nonaktif</span>{% endif %}</td>
+          <td>{{ u.last_login_at|waktu if u.last_login_at else 'Belum pernah' }}</td>
+          <td>
+            <div class="actions">
+              <button type="button" class="btn small light js-user-edit"
+                      data-username="{{ u.username }}" data-full-name="{{ u.full_name }}" data-nip="{{ u.nip or '' }}"
+                      data-unit-id="{{ u.unit_id or '' }}" data-role-id="{{ u.role_id }}" data-active="{{ u.is_active }}"
+                      data-self="{{ '1' if u.id == current_user.id else '0' }}"
+                      data-edit-url="{{ url_for('system.user_edit', user_id=u.id) }}">{{ icon('edit') }}Edit</button>
+              {% if u.id != current_user.id %}
+              <form method="post" action="{{ url_for('system.user_delete', user_id=u.id) }}" class="inline-form" data-confirm="Hapus akun {{ u.username }} ({{ u.full_name }})? Akun yang memiliki riwayat tidak dapat dihapus.">
+                {{ csrf() }}
+                <button type="submit" class="btn small red-outline">{{ icon('trash') }}</button>
+              </form>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        {{ empty_row(6, 'Tidak ada pengguna yang sesuai dengan filter.') }}
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block modals %}
+<dialog class="modal lg" id="userModal" aria-labelledby="userModalTitle">
+  <form method="post" action="{{ url_for('system.user_create') }}" id="userForm" data-create-url="{{ url_for('system.user_create') }}" novalidate>
+    {{ csrf() }}
+    <div class="modal-head">
+      <div>
+        <h3 id="userModalTitle">Tambah Pengguna</h3>
+        <small>Password disimpan dalam bentuk hash dan tidak dapat dilihat kembali.</small>
+      </div>
+      <button type="button" class="modal-close" data-modal-close aria-label="Tutup">{{ icon('x') }}</button>
+    </div>
+    <div class="modal-body">
+      <div class="alert warn hidden" id="userSelfNote">
+        {{ icon('info') }}
+        <span>Ini adalah akun Anda sendiri. Peran dan status aktif akun sendiri tidak dapat diubah dari halaman ini.</span>
+      </div>
+      <div class="formgrid">
+        <div class="field">
+          <label for="userUsername">Username <span class="req">*</span></label>
+          <input id="userUsername" name="username" required minlength="4" maxlength="30" autocomplete="off" placeholder="Contoh: nama.pegawai" pattern="[a-zA-Z0-9._\-]{4,30}">
+          <span class="field-hint">4&ndash;30 karakter: huruf, angka, titik, garis bawah, atau strip.</span>
+        </div>
+        <div class="field">
+          <label for="userFullName">Nama Lengkap <span class="req">*</span></label>
+          <input id="userFullName" name="full_name" required minlength="3" maxlength="100" placeholder="Nama lengkap pengguna">
+        </div>
+        <div class="field">
+          <label for="userNip">NIP</label>
+          <input id="userNip" name="nip" maxlength="30" inputmode="numeric" placeholder="NIP pegawai (opsional)">
+        </div>
+        <div class="field">
+          <label for="userUnit">Unit Kerja</label>
+          <select id="userUnit" name="unit_id">
+            <option value="">&mdash; Tanpa unit kerja &mdash;</option>
+            {% for un in units %}<option value="{{ un.id }}">{{ un.name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label for="userRole">Peran <span class="req">*</span></label>
+          <select id="userRole" name="role_id" required>
+            <option value="">&mdash; Pilih peran &mdash;</option>
+            {% for r in roles %}<option value="{{ r.id }}">{{ r.name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label for="userPassword" id="userPasswordLabel">Password <span class="req">*</span></label>
+          <input id="userPassword" name="password" type="password" minlength="8" autocomplete="new-password" placeholder="Minimal 8 karakter">
+          <span class="field-hint" id="userPasswordHint">Minimal 8 karakter.</span>
+        </div>
+        <div class="field full">
+          <label class="check"><input type="checkbox" id="userActive" name="is_active" value="1" checked> Akun aktif (dapat login ke aplikasi)</label>
+          <span class="field-hint">Akun nonaktif tidak dapat login, tetapi datanya tetap tersimpan.</span>
+        </div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn light" data-modal-close>Batal</button>
+      <button type="submit" class="btn">{{ icon('check') }}Simpan Pengguna</button>
+    </div>
+  </form>
+</dialog>
+{% endblock %}

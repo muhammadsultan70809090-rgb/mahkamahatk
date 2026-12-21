@@ -1,0 +1,17 @@
+# Lingkungan lokal
+.venv/
+venv/
+.env
+instance/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.DS_Store
+
+# Unggahan dinamis (logo aplikasi)
+static/uploads/*
+!static/uploads/.gitkeep
+
+# Berkas sementara
+*.log
+*.pid

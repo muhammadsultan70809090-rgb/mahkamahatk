@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon, csrf %}
+{% block title %}Ajukan Permintaan ATK &middot; {{ settings.app_name }}{% endblock %}
+{% block page_title %}Ajukan Permintaan ATK{% endblock %}
+{% block page_subtitle %}Formulir permintaan barang persediaan{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h2>Formulir Permintaan ATK</h2>
+    <p>Lengkapi data permintaan. Anda dapat mengajukan lebih dari satu jenis barang dalam satu permintaan.</p>
+  </div>
+  <div class="page-actions">
+    {% if can('catalog.view') %}<a class="btn outline" href="{{ url_for('employee.catalog') }}">{{ icon('box') }}Lihat Katalog</a>{% endif %}
+    {% if can('request.view_own') %}<a class="btn outline" href="{{ url_for('employee.request_history') }}">{{ icon('history') }}Riwayat Permintaan</a>{% endif %}
+  </div>
+</div>
+
+{% if error %}
+<div class="alert err" role="alert">{{ icon('x-circle') }}<span>{{ error }}</span></div>
+{% endif %}
+
+{% if items %}
+<div class="grid-wide">
+  <div class="panel">
+    <div class="panel-head">
+      <div>
+        <h3>Data Permintaan</h3>
+        <p class="panel-sub">Kolom bertanda <span style="color:var(--red)">*</span> wajib diisi.</p>
+      </div>
+    </div>
+    <form method="post" action="{{ url_for('employee.request_new') }}" id="requestForm" novalidate>
+      {{ csrf() }}
+      <input type="hidden" name="form_token" value="{{ form_token }}">
+      <div class="formgrid">
+        <div class="field">
+          <label for="reqApplicantName">Nama Pegawai <span class="req">*</span></label>
+          <input id="reqApplicantName" name="applicant_name" required maxlength="100" value="{{ form.applicant_name }}" placeholder="Nama lengkap pegawai">
+        </div>
+        <div class="field">
+          <label for="reqApplicantNip">NIP <span class="muted" style="font-weight:500">(opsional)</span></label>
+          <input id="reqApplicantNip" name="applicant_nip" maxlength="30" inputmode="numeric" value="{{ form.applicant_nip }}" placeholder="NIP pegawai">
+        </div>
+        <div class="field">
+          <label for="reqUnit">Bagian / Unit Kerja <span class="req">*</span></label>
+          <select id="reqUnit" name="unit_id" required>
+            <option value="">&mdash; Pilih unit kerja &mdash;</option>
+            {% for unit in units %}
+            <option value="{{ unit.id }}"{% if form.unit_id|string == unit.id|string %} selected{% endif %}>{{ unit.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label for="reqDate">Tanggal Permintaan <span class="req">*</span></label>
+          <input id="reqDate" name="request_date" type="date" required value="{{ form.request_date }}" min="{{ min_date }}" max="{{ max_date }}">
+          <span class="field-hint">Tanggal tidak boleh melebihi hari ini.</span>
+        </div>
+      </div>
+
+      <div class="panel-head" style="margin-top:6px">
+        <div>
+          <h3>Daftar Barang Diminta</h3>
+          <p class="panel-sub">Pilih barang dan jumlahnya. Hanya barang dengan stok tersedia yang dapat diminta.</p>
+        </div>
+      </div>
+      <div id="requestError" class="alert err hidden" role="alert">{{ icon('alert') }}<span></span></div>
+      <div id="requestRows">
+        {% for line in form_lines %}
+        <div class="request-row">
+          <div class="field">
+            <label>Barang <span class="req">*</span></label>
+            <select name="item_id" class="req-item" required>
+              <option value="">&mdash; Pilih barang &mdash;</option>
+              {% for it in items %}
+              <option value="{{ it.id }}" data-stock="{{ it.stock }}" data-unit="{{ it.unit }}" data-min="{{ it.min_stock }}" data-name="{{ it.name }}"{% if line.item_id|string == it.id|string %} selected{% endif %}>{{ it.name }} &mdash; stok {{ it.stock }} {{ it.unit }}</option>
+              {% endfor %}
+            </select>
+            <span class="stock-hint"></span>
+          </div>
+          <div class="field">
+            <label>Jumlah <span class="req">*</span></label>
+            <input type="number" name="quantity" class="req-qty" min="1" step="1" value="{{ line.quantity }}" required inputmode="numeric">
+            <span class="field-hint">Satuan mengikuti barang.</span>
+          </div>
+          <button type="button" class="btn red-outline row-remove hidden" aria-label="Hapus baris barang">{{ icon('trash') }}</button>
+        </div>
+        {% endfor %}
+      </div>
+      <div class="actions mb-12">
+        <button type="button" class="btn light" id="addRequestRow">{{ icon('plus') }}Tambah Barang</button>
+        <span class="muted small">Maksimal 30 jenis barang per permintaan.</span>
+      </div>
+
+      <div class="field">
+        <label for="reqPurpose">Keperluan / Alasan Permintaan <span class="req">*</span></label>
+        <textarea id="reqPurpose" name="purpose" required maxlength="500" placeholder="Contoh: Kebutuhan administrasi persidangan dan pelayanan masyarakat.">{{ form.purpose }}</textarea>
+        <span class="field-hint">Maksimal 500 karakter.</span>
+      </div>
+      <div class="field">
+        <label for="reqNotes">Keterangan Tambahan <span class="muted" style="font-weight:500">(opsional)</span></label>
+        <textarea id="reqNotes" name="notes" maxlength="500" placeholder="Informasi tambahan untuk petugas, misalnya waktu pengambilan yang diharapkan.">{{ form.notes }}</textarea>
+      </div>
+
+      <div class="actions">
+        <button type="submit" class="btn large">{{ icon('send') }}Kirim Permintaan</button>
+        <a class="btn light" href="{{ url_for('employee.dashboard') }}">Batal</a>
+      </div>
+    </form>
+  </div>
+
+  <div class="stack">
+    <div class="panel">
+      <h3>Alur Permintaan</h3>
+      <ol style="margin:10px 0 0;padding-left:19px;color:#4d6054;font-size:12.5px;line-height:1.65">
+        <li>Permintaan dikirim dengan status <b>Pending</b>.</li>
+        <li>Pejabat berwenang memeriksa dan memberi keputusan.</li>
+        <li>Admin perlengkapan menyiapkan barang yang disetujui.</li>
+        <li>Barang diserahkan, stok berkurang, status menjadi <b>Selesai</b>.</li>
+      </ol>
+      <div class="panel-note mt-16">{{ icon('info') }}<span>Stok tidak berkurang saat permintaan disetujui. Stok berkurang hanya ketika barang benar-benar diserahkan kepada Anda.</span></div>
+    </div>
+    {% if unavailable %}
+    <div class="alert warn mb-0">
+      {{ icon('alert') }}
+      <div>
+        <strong>Stok habis &mdash; belum dapat diminta:</strong>
+        <ul>{% for it in unavailable %}<li>{{ it.name }} ({{ it.unit }})</li>{% endfor %}</ul>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<template id="requestRowTemplate">
+  <div class="request-row">
+    <div class="field">
+      <label>Barang <span class="req">*</span></label>
+      <select name="item_id" class="req-item" required>
+        <option value="">&mdash; Pilih barang &mdash;</option>
+        {% for it in items %}
+        <option value="{{ it.id }}" data-stock="{{ it.stock }}" data-unit="{{ it.unit }}" data-min="{{ it.min_stock }}" data-name="{{ it.name }}">{{ it.name }} &mdash; stok {{ it.stock }} {{ it.unit }}</option>
+        {% endfor %}
+      </select>
+      <span class="stock-hint"></span>
+    </div>
+    <div class="field">
+      <label>Jumlah <span class="req">*</span></label>
+      <input type="number" name="quantity" class="req-qty" min="1" step="1" value="1" required inputmode="numeric">
+      <span class="field-hint">Satuan mengikuti barang.</span>
+    </div>
+    <button type="button" class="btn red-outline row-remove" aria-label="Hapus baris barang">{{ icon('trash') }}</button>
+  </div>
+</template>
+{% else %}
+<div class="panel">
+  <div class="empty-state">
+    {{ icon('box') }}
+    <b>Belum ada barang yang dapat diminta</b>
+    Saat ini tidak ada barang aktif dengan stok tersedia. Hubungi admin perlengkapan untuk informasi lebih lanjut.
+  </div>
+</div>
+{% endif %}
+{% endblock %}

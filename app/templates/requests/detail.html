@@ -1,0 +1,258 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon, status_pill, stock_pill, csrf %}
+{% block title %}Detail {{ req.code }} &middot; {{ settings.app_name }}{% endblock %}
+{% block page_title %}Detail Permintaan{% endblock %}
+{% block page_subtitle %}{{ req.code }} &middot; {{ req.status }}{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h2>Detail Permintaan {{ req.code }}</h2>
+    <p>Diajukan oleh {{ req.applicant_name }} pada {{ req.request_date|tanggal_long }}.</p>
+  </div>
+  <div class="page-actions">
+    {% if can('approvals.view') and can('approvals.decide') %}
+      {% if req.status == 'Pending' %}<a class="btn outline" href="{{ url_for('approvals.pending') }}">{{ icon('chevron-left') }}Menunggu Persetujuan</a>{% else %}<a class="btn outline" href="{{ url_for('approvals.history') }}">{{ icon('chevron-left') }}Riwayat Persetujuan</a>{% endif %}
+    {% elif can('requests.view_all') %}
+      <a class="btn outline" href="{{ url_for('admin.requests_list') }}">{{ icon('chevron-left') }}Semua Permintaan</a>
+    {% elif can('request.view_own') %}
+      <a class="btn outline" href="{{ url_for('employee.request_history') }}">{{ icon('chevron-left') }}Riwayat Saya</a>
+    {% else %}
+      <a class="btn outline" href="{{ url_for('index') }}">{{ icon('chevron-left') }}Kembali</a>
+    {% endif %}
+  </div>
+</div>
+
+<div class="detail-grid">
+  <div class="stack">
+    <div class="panel">
+      <div class="panel-head">
+        <div>
+          <h3>Informasi Permintaan</h3>
+          <p class="panel-sub">Data pengajuan dan pemohon.</p>
+        </div>
+        {{ status_pill(req.status) }}
+      </div>
+      <div class="info-list">
+        <div class="info-item"><small>ID Permintaan</small><div><b>{{ req.code }}</b></div></div>
+        <div class="info-item"><small>Tanggal Permintaan</small><div>{{ req.request_date|tanggal_long }}</div></div>
+        <div class="info-item"><small>Nama Pegawai</small><div>{{ req.applicant_name }}</div></div>
+        <div class="info-item"><small>NIP</small><div>{{ req.applicant_nip or '-' }}</div></div>
+        <div class="info-item"><small>Unit Kerja</small><div>{{ req.unit_name or '-' }}</div></div>
+        <div class="info-item"><small>Waktu Pengajuan</small><div>{{ req.created_at|waktu }}</div></div>
+        <div class="info-item full-span"><small>Keperluan / Alasan</small><div>{{ req.purpose }}</div></div>
+        {% if req.notes %}<div class="info-item full-span"><small>Keterangan Tambahan</small><div>{{ req.notes }}</div></div>{% endif %}
+        {% if req.decision_note %}<div class="info-item full-span"><small>Catatan Keputusan</small><div>{{ req.decision_note }}</div></div>{% endif %}
+        {% if req.approved_at %}<div class="info-item"><small>Tanggal Keputusan</small><div>{{ req.approved_at|waktu }}</div></div>{% endif %}
+        {% if req.completed_at %}<div class="info-item"><small>Tanggal Penyelesaian</small><div>{{ req.completed_at|waktu }}</div></div>{% endif %}
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div>
+          <h3>Daftar Barang Diminta</h3>
+          <p class="panel-sub">{{ details|length }} jenis barang. Stok saat ini ditampilkan untuk membantu pemeriksaan ketersediaan.</p>
+        </div>
+      </div>
+      <div class="tablewrap">
+        <table class="data">
+          <thead><tr><th>Barang</th><th class="num">Jumlah Diminta</th><th class="num">Stok Saat Ini</th><th>Ketersediaan</th></tr></thead>
+          <tbody>
+            {% for d in details %}
+            <tr>
+              <td class="wrap"><span class="cell-main">{{ d.item_name }}</span><span class="cell-sub">{{ d.item_code }} &middot; {{ d.category_name }}</span>{% if not d.is_active %}<span class="cell-sub">Barang nonaktif</span>{% endif %}</td>
+              <td class="num"><b>{{ d.quantity }}</b> {{ d.unit }}</td>
+              <td class="num">{{ d.stock }} {{ d.unit }}</td>
+              <td>
+                {% if d.stock_enough %}<span class="pill green"><span class="pill-dot"></span>Cukup</span>
+                {% else %}<span class="pill red"><span class="pill-dot"></span>Stok kurang</span>{% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if details|selectattr('stock_enough', 'equalto', false)|list %}
+      <div class="alert warn mt-12 mb-0">
+        {{ icon('alert') }}
+        <span>Ada barang yang stoknya belum mencukupi jumlah permintaan. Persetujuan tetap dapat diberikan, tetapi penyerahan hanya dapat dilakukan setelah stok mencukupi.</span>
+      </div>
+      {% endif %}
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div>
+          <h3>Transaksi Stok Terkait</h3>
+          <p class="panel-sub">Barang keluar tercatat saat penyerahan; stok berkurang pada saat yang sama.</p>
+        </div>
+      </div>
+      {% if transactions %}
+      <div class="tablewrap">
+        <table class="data compact-table">
+          <thead><tr><th>Transaksi</th><th class="num">Jumlah</th><th>Penerima / Tujuan</th><th class="num">Perubahan Stok</th></tr></thead>
+          <tbody>
+            {% for t in transactions %}
+            <tr>
+              <td class="wrap"><span class="cell-main">{{ t.trx_code }}</span><span class="cell-sub">{{ 'Masuk' if t.type == 'IN' else 'Keluar' }} &middot; {{ t.trx_date|tanggal }}<br>{{ t.item_name }} ({{ t.item_code }})</span></td>
+              <td class="num"><b>{{ t.quantity }}</b> {{ t.unit }}</td>
+              <td class="wrap"><span class="cell-main">{{ t.recipient or '-' }}</span><span class="cell-sub">{{ t.unit_name or '-' }}{% if t.officer_name %} &middot; Petugas: {{ t.officer_name }}{% endif %}</span></td>
+              <td class="num">{{ t.stock_before }} &rarr; <b>{{ t.stock_after }}</b></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="panel-note mb-0">
+        {{ icon('info') }}
+        <span>Belum ada transaksi stok untuk permintaan ini. Stok baru berkurang ketika admin perlengkapan mencatat penyerahan barang melalui menu <b>Barang Keluar</b>.</span>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="stack">
+    <div class="panel">
+      <div class="panel-head">
+        <div>
+          <h3>Status &amp; Tindakan</h3>
+          <p class="panel-sub">Alur: Pengajuan &rarr; Persetujuan &rarr; Penyiapan &rarr; Penyerahan.</p>
+        </div>
+      </div>
+
+      <ul class="timeline">
+        <li>
+          <span class="tl-dot done"></span>
+          <b>Pengajuan dikirim</b>
+          <small>{{ req.created_at|waktu }} &middot; {{ req.applicant_name }}</small>
+        </li>
+        <li>
+          {% if req.approved_at %}
+            <span class="tl-dot {{ 'done' if req.approval_decision == 'Disetujui' else 'red' }}"></span>
+            <b>Permintaan {{ req.approval_decision|lower }}</b>
+            <small>{{ req.approver_name or '-' }} &middot; {{ req.approval_at|waktu }}</small>
+            {% if req.approval_note %}<p>{{ req.approval_note }}</p>{% endif %}
+          {% elif req.status == 'Pending' %}
+            <span class="tl-dot gold"></span>
+            <b>Menunggu keputusan pejabat</b>
+            <small>Permintaan sedang diperiksa oleh pejabat yang berwenang.</small>
+          {% else %}
+            <span class="tl-dot"></span><b>Persetujuan belum tersedia</b>
+          {% endif %}
+        </li>
+        <li>
+          {% if req.processed_at %}
+            <span class="tl-dot done"></span>
+            <b>Barang mulai disiapkan</b>
+            <small>{{ req.processed_at|waktu }} &middot; Admin perlengkapan</small>
+          {% elif req.status == 'Disetujui' %}
+            <span class="tl-dot gold"></span>
+            <b>Menunggu penyiapan admin perlengkapan</b>
+            <small>Admin memeriksa ketersediaan lalu menyiapkan barang.</small>
+          {% elif req.status == 'Ditolak' %}
+            <span class="tl-dot"></span><b>Tidak berlaku</b><small>Permintaan ditolak.</small>
+          {% else %}
+            <span class="tl-dot"></span><b>Penyiapan barang</b><small>Belum dimulai.</small>
+          {% endif %}
+        </li>
+        <li>
+          {% if req.completed_at %}
+            <span class="tl-dot done"></span>
+            <b>Barang diserahkan &mdash; Selesai</b>
+            <small>{{ req.completed_at|waktu }}</small>
+          {% elif req.status == 'Diproses' %}
+            <span class="tl-dot gold"></span>
+            <b>Menunggu penyerahan barang</b>
+            <small>Stok akan berkurang otomatis saat penyerahan dicatat.</small>
+          {% elif req.status == 'Ditolak' %}
+            <span class="tl-dot"></span><b>Tidak berlaku</b><small>Permintaan ditolak.</small>
+          {% else %}
+            <span class="tl-dot"></span><b>Penyerahan barang</b><small>Belum diserahkan.</small>
+          {% endif %}
+        </li>
+      </ul>
+
+      <div class="mt-16">
+        {% if req.status == 'Pending' and can('approvals.decide') and approval_token %}
+        <div class="decision-box">
+          <h4>Beri Keputusan</h4>
+          <form method="post" action="{{ url_for('approvals.decide', request_id=req.id) }}" id="approvalForm" novalidate>
+            {{ csrf() }}
+            <input type="hidden" name="form_token" value="{{ approval_token }}">
+            <input type="hidden" name="next" value="{{ url_for('admin.request_detail', request_id=req.id) }}">
+            <div class="choice-row" role="radiogroup" aria-label="Keputusan permintaan">
+              <div class="choice">
+                <input type="radio" id="decApprove" name="decision" value="Disetujui">
+                <label for="decApprove">{{ icon('check-circle') }}Setujui</label>
+              </div>
+              <div class="choice">
+                <input type="radio" id="decReject" name="decision" value="Ditolak">
+                <label for="decReject">{{ icon('x-circle') }}Tolak</label>
+              </div>
+            </div>
+            <div class="field">
+              <label for="approvalNote">Catatan Persetujuan / Alasan Penolakan</label>
+              <textarea id="approvalNote" name="note" maxlength="500" placeholder="Tuliskan catatan untuk pemohon atau alasan penolakan."></textarea>
+              <span class="field-hint" id="approvalNoteHint">Alasan penolakan wajib diisi.</span>
+            </div>
+            <button type="submit" class="btn block">{{ icon('send') }}Simpan Keputusan</button>
+            <p class="field-hint mt-12" style="margin-bottom:0">Keputusan tidak dapat diubah setelah disimpan. Persetujuan tidak langsung mengurangi stok.</p>
+          </form>
+        </div>
+        {% elif req.status == 'Pending' %}
+        <div class="panel-note mb-0">
+          {{ icon('info') }}
+          <span>Permintaan ini menunggu keputusan pejabat yang berwenang. {% if not can('approvals.decide') %}Akun Anda hanya dapat melihat data; keputusan dilakukan oleh pengguna dengan izin persetujuan.{% endif %}</span>
+        </div>
+        {% elif req.status == 'Disetujui' and can('requests.process') %}
+        <form method="post" action="{{ url_for('admin.request_process', request_id=req.id) }}" data-confirm="Mulai proses penyiapan barang untuk permintaan ini?" class="mb-12">
+          {{ csrf() }}
+          <button type="submit" class="btn block">{{ icon('package') }}Mulai Proses Penyiapan</button>
+        </form>
+        <div class="panel-note mb-0">
+          {{ icon('info') }}
+          <span>Setelah berstatus <b>Diproses</b>, siapkan barang lalu catat penyerahan melalui menu <b>Barang Keluar</b>. Stok berkurang saat penyerahan dicatat.</span>
+        </div>
+        {% elif req.status == 'Disetujui' %}
+        <div class="panel-note mb-0">{{ icon('info') }}<span>Permintaan sudah disetujui dan menunggu diproses oleh admin perlengkapan.</span></div>
+        {% elif req.status == 'Diproses' and can('stock.out') %}
+        <a class="btn block" href="{{ url_for('stock.stock_out', request_id=req.id) }}#formSerah">{{ icon('send') }}Serahkan Barang &amp; Selesaikan</a>
+        <div class="panel-note mt-12 mb-0">
+          {{ icon('info') }}
+          <span>Penyerahan akan mengurangi stok secara otomatis dan mengubah status menjadi <b>Selesai</b>. Bila stok kurang, transaksi dibatalkan seluruhnya.</span>
+        </div>
+        {% elif req.status == 'Diproses' %}
+        <div class="panel-note mb-0">{{ icon('info') }}<span>Barang sedang disiapkan. Penyerahan dicatat oleh admin perlengkapan melalui menu <b>Barang Keluar</b>.</span></div>
+        {% elif req.status == 'Selesai' %}
+        <div class="alert mb-0">{{ icon('check-circle') }}<span><b>Permintaan selesai.</b> Barang telah diserahkan dan stok sudah dikurangi otomatis.</span></div>
+        {% elif req.status == 'Ditolak' %}
+        <div class="alert err mb-0">{{ icon('x-circle') }}<span><b>Permintaan ditolak.</b> {{ req.decision_note or 'Tidak ada catatan tambahan.' }}</span></div>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if approvals %}
+    <div class="panel">
+      <div class="panel-head">
+        <div>
+          <h3>Riwayat Keputusan</h3>
+          <p class="panel-sub">Keputusan resmi yang tercatat oleh pejabat berwenang.</p>
+        </div>
+      </div>
+      {% for a in approvals %}
+      <div class="{{ 'mb-12' if not loop.last else '' }}">
+        <div class="actions mb-12" style="margin-bottom:6px">
+          {{ status_pill(a.decision) }}
+          <span class="muted small">{{ a.created_at|waktu }}</span>
+        </div>
+        <div class="small"><b>{{ a.approver_name }}</b>{% if a.approver_username %} <span class="muted">({{ a.approver_username }})</span>{% endif %}</div>
+        <div class="small muted" style="margin-top:4px">{{ a.note or 'Tidak ada catatan tambahan.' }}</div>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

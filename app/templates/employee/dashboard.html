@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon, status_pill, stock_pill, request_items, empty_row %}
+{% block title %}Dashboard Pegawai &middot; {{ settings.app_name }}{% endblock %}
+{% block page_title %}Dashboard Pegawai{% endblock %}
+{% block page_subtitle %}Portal permintaan ATK {{ settings.institution_name }}{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h2>Selamat datang, {{ current_user.full_name }}</h2>
+    <p>Pantau permintaan ATK Anda dan lihat ketersediaan barang persediaan kantor.</p>
+  </div>
+  <div class="page-actions">
+    {% if can('catalog.view') %}<a class="btn outline" href="{{ url_for('employee.catalog') }}">{{ icon('box') }}Katalog ATK</a>{% endif %}
+    {% if can('request.create') %}<a class="btn" href="{{ url_for('employee.request_new') }}">{{ icon('plus') }}Ajukan Permintaan</a>{% endif %}
+  </div>
+</div>
+
+<div class="stats">
+  <div class="stat">
+    <span class="stat-icon">{{ icon('clipboard') }}</span>
+    <div class="stat-body"><small>Total Permintaan ATK</small><strong>{{ stats.total|int }}</strong><span class="stat-note">Seluruh permintaan Anda</span></div>
+  </div>
+  <div class="stat yellow">
+    <span class="stat-icon">{{ icon('history') }}</span>
+    <div class="stat-body"><small>Menunggu Persetujuan</small><strong>{{ stats.pending|int }}</strong><span class="stat-note">Status Pending</span></div>
+  </div>
+  <div class="stat blue">
+    <span class="stat-icon">{{ icon('check-circle') }}</span>
+    <div class="stat-body"><small>Disetujui</small><strong>{{ stats.disetujui|int }}</strong><span class="stat-note">Termasuk diproses &amp; selesai</span></div>
+  </div>
+  <div class="stat">
+    <span class="stat-icon">{{ icon('package') }}</span>
+    <div class="stat-body"><small>Permintaan Selesai</small><strong>{{ stats.selesai|int }}</strong><span class="stat-note">Barang sudah diserahkan</span></div>
+  </div>
+</div>
+
+<div class="grid-wide">
+  <div class="panel">
+    <div class="panel-head">
+      <div>
+        <h3>Riwayat Permintaan Terbaru</h3>
+        <p class="panel-sub">Lima pengajuan terakhir Anda.</p>
+      </div>
+      {% if can('request.view_own') %}<a class="btn small outline" href="{{ url_for('employee.request_history') }}">Lihat semua {{ icon('chevron-right') }}</a>{% endif %}
+    </div>
+    <div class="tablewrap">
+      <table class="data">
+        <thead><tr><th>Permintaan</th><th>Barang</th><th>Status</th></tr></thead>
+        <tbody>
+          {% for r in recent %}
+          <tr>
+            <td><a class="cell-main" href="{{ url_for('admin.request_detail', request_id=r.id) }}">{{ r.code }}</a><span class="cell-sub">{{ r.request_date|tanggal }}</span></td>
+            <td class="wrap">{{ request_items(r['items']) }}</td>
+            <td>{{ status_pill(r.status) }}<a class="cell-sub" href="{{ url_for('admin.request_detail', request_id=r.id) }}">Lihat detail &rarr;</a></td>
+          </tr>
+          {% else %}
+          {{ empty_row(3, 'Belum ada permintaan. Mulai dengan mengajukan kebutuhan ATK Anda.') }}
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="stack">
+    {% if low_items %}
+    <div class="alert warn mb-0">
+      {{ icon('alert') }}
+      <div>
+        <strong>Informasi stok:</strong> beberapa barang sedang menipis atau habis.
+        <ul>
+          {% for it in low_items %}<li>{{ it.name }} &mdash; {{ it.stock }} {{ it.unit }} (minimum {{ it.min_stock }} {{ it.unit }})</li>{% endfor %}
+        </ul>
+      </div>
+    </div>
+    {% endif %}
+    <div class="panel">
+      <div class="panel-head">
+        <div>
+          <h3>Stok Barang Tersedia</h3>
+          <p class="panel-sub">{{ available_total }} jenis barang siap diminta.</p>
+        </div>
+        {% if can('catalog.view') %}<a class="btn small outline" href="{{ url_for('employee.catalog') }}">Katalog</a>{% endif %}
+      </div>
+      {% if available_items %}
+      <div class="tablewrap">
+        <table class="data">
+          <thead><tr><th>Barang</th><th class="num">Stok</th><th>Status</th></tr></thead>
+          <tbody>
+            {% for it in available_items %}
+            <tr>
+              <td class="wrap"><span class="cell-main">{{ it.name }}</span><span class="cell-sub">{{ it.code }} &middot; {{ it.category_name }}</span></td>
+              <td class="num"><b>{{ it.stock }}</b> {{ it.unit }}</td>
+              <td>{{ stock_pill(it.availability) }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="empty-state">{{ icon('box') }}<b>Belum ada stok tersedia</b>Hubungi admin perlengkapan untuk informasi persediaan.</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
