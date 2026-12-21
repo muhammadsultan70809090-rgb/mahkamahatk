@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon, csrf %}
+{% block title %}Profil Saya &middot; {{ settings.app_name }}{% endblock %}
+{% block page_title %}Profil Saya{% endblock %}
+{% block page_subtitle %}Informasi akun dan keamanan{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h2>Profil Saya</h2>
+    <p>Perbarui data diri, unit kerja, dan password akun Anda.</p>
+  </div>
+</div>
+
+{% if can('catalog.view') or can('request.view_own') or can('request.create') %}
+<div class="stats">
+  <div class="stat">
+    <span class="stat-icon">{{ icon('clipboard') }}</span>
+    <div class="stat-body"><small>Total Permintaan Saya</small><strong>{{ stats.total|default(0)|int }}</strong></div>
+  </div>
+  <div class="stat yellow">
+    <span class="stat-icon">{{ icon('history') }}</span>
+    <div class="stat-body"><small>Menunggu Persetujuan</small><strong>{{ stats.pending|default(0)|int }}</strong></div>
+  </div>
+  <div class="stat blue">
+    <span class="stat-icon">{{ icon('check-circle') }}</span>
+    <div class="stat-body"><small>Disetujui / Diproses</small><strong>{{ (stats.disetujui|default(0)|int) - (stats.selesai|default(0)|int) }}</strong></div>
+  </div>
+  <div class="stat">
+    <span class="stat-icon">{{ icon('package') }}</span>
+    <div class="stat-body"><small>Selesai</small><strong>{{ stats.selesai|default(0)|int }}</strong></div>
+  </div>
+</div>
+{% endif %}
+
+<div class="grid2">
+  <div class="panel">
+    <div class="profile-head">
+      <span class="avatar avatar-lg" aria-hidden="true">{{ current_user.full_name[:1]|upper }}</span>
+      <div>
+        <h3>{{ current_user.full_name }}</h3>
+        <p>{{ current_user.role_name }}{% if current_user.unit_name %} &middot; {{ current_user.unit_name }}{% endif %}</p>
+      </div>
+    </div>
+    <form method="post" action="{{ url_for('auth.profile') }}">
+      {{ csrf() }}
+      <input type="hidden" name="form_action" value="profile">
+      <div class="formgrid">
+        <div class="field">
+          <label for="profUsername">Username</label>
+          <input id="profUsername" value="{{ current_user.username }}" readonly>
+          <span class="field-hint">Username tidak dapat diubah dari halaman ini.</span>
+        </div>
+        <div class="field">
+          <label>Peran</label>
+          <input value="{{ current_user.role_name }}" readonly>
+        </div>
+        <div class="field">
+          <label for="profName">Nama Lengkap <span class="req">*</span></label>
+          <input id="profName" name="full_name" required minlength="3" maxlength="100" value="{{ current_user.full_name }}">
+        </div>
+        <div class="field">
+          <label for="profNip">NIP</label>
+          <input id="profNip" name="nip" maxlength="30" inputmode="numeric" value="{{ current_user.nip or '' }}" placeholder="NIP pegawai">
+        </div>
+        <div class="field full">
+          <label for="profUnit">Unit Kerja</label>
+          <select id="profUnit" name="unit_id">
+            <option value="">&mdash; Belum memilih unit kerja &mdash;</option>
+            {% for unit in units %}
+            <option value="{{ unit.id }}"{% if current_user.unit_id == unit.id %} selected{% endif %}>{{ unit.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <button type="submit" class="btn">{{ icon('check') }}Simpan Profil</button>
+    </form>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head">
+      <div>
+        <h3>Ubah Password</h3>
+        <p class="panel-sub">Gunakan password yang kuat dan tidak dipakai di layanan lain.</p>
+      </div>
+    </div>
+    <form method="post" action="{{ url_for('auth.profile') }}">
+      {{ csrf() }}
+      <input type="hidden" name="form_action" value="password">
+      <div class="field">
+        <label for="currentPassword">Password Saat Ini <span class="req">*</span></label>
+        <input id="currentPassword" name="current_password" type="password" required autocomplete="current-password">
+      </div>
+      <div class="field">
+        <label for="newPassword">Password Baru <span class="req">*</span></label>
+        <input id="newPassword" name="new_password" type="password" required minlength="8" autocomplete="new-password">
+        <span class="field-hint">Minimal 8 karakter dan berbeda dari password saat ini.</span>
+      </div>
+      <div class="field">
+        <label for="confirmPassword">Konfirmasi Password Baru <span class="req">*</span></label>
+        <input id="confirmPassword" name="confirm_password" type="password" required minlength="8" autocomplete="new-password">
+      </div>
+      <button type="submit" class="btn outline">{{ icon('lock') }}Perbarui Password</button>
+    </form>
+    <div class="panel-note mt-16">
+      {{ icon('shield') }}
+      <span>Password disimpan dalam bentuk hash. Jangan bagikan password kepada siapa pun, termasuk administrator.</span>
+    </div>
+  </div>
+</div>
+{% endblock %}

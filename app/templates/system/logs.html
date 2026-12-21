@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon, empty_row, pager as render_pager %}
+{% block title %}Log Aktivitas &middot; {{ settings.app_name }}{% endblock %}
+{% block page_title %}Log Aktivitas{% endblock %}
+{% block page_subtitle %}Catatan aktivitas pengguna di dalam sistem{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h2>Log Aktivitas Sistem</h2>
+    <p>Pantau aktivitas login, perubahan data, permintaan, persetujuan, transaksi stok, dan pengaturan aplikasi.</p>
+  </div>
+</div>
+
+<div class="panel">
+  <form method="get" action="{{ url_for('system.logs') }}" class="filter-bar">
+    <div class="field wide">
+      <label for="logQ">Cari Aktivitas</label>
+      <input id="logQ" name="q" type="search" value="{{ q }}" maxlength="100" placeholder="Username, peran, aksi, deskripsi, atau alamat IP">
+    </div>
+    <div class="field narrow">
+      <label for="logAction">Jenis Aksi</label>
+      <select id="logAction" name="aksi">
+        <option value="">Semua aksi</option>
+        {% for a in actions %}<option value="{{ a }}"{% if action_filter == a %} selected{% endif %}>{{ a.replace('_', ' ')|title }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field narrow">
+      <label for="logFrom">Dari Tanggal</label>
+      <input id="logFrom" name="dari" type="date" value="{{ dari }}">
+    </div>
+    <div class="field narrow">
+      <label for="logTo">Sampai Tanggal</label>
+      <input id="logTo" name="sampai" type="date" value="{{ sampai }}">
+    </div>
+    <div class="filter-actions">
+      <button type="submit" class="btn">{{ icon('filter') }}Terapkan</button>
+      <a class="btn light" href="{{ url_for('system.logs') }}">Reset</a>
+    </div>
+  </form>
+</div>
+
+<div class="panel">
+  <div class="panel-head">
+    <div>
+      <h3>Riwayat Aktivitas</h3>
+      <p class="panel-sub">Urut dari aktivitas terbaru. Password dan data sensitif tidak pernah dicatat di log.</p>
+    </div>
+  </div>
+  <div class="tablewrap">
+    <table class="data">
+      <thead><tr><th>Waktu</th><th>Pengguna</th><th>Peran</th><th>Aksi</th><th>Deskripsi</th><th>Alamat IP</th></tr></thead>
+      <tbody>
+        {% for log in logs %}
+        <tr>
+          <td>{{ log.created_at|waktu }}</td>
+          <td><span class="cell-main">{{ log.username }}</span></td>
+          <td><span class="pill gray">{{ log.role_code }}</span></td>
+          <td><span class="pill green">{{ log.action.replace('_', ' ')|title }}</span></td>
+          <td class="wrap" style="max-width:440px">{{ log.description }}</td>
+          <td>{{ log.ip_address or '-' }}</td>
+        </tr>
+        {% else %}
+        {{ empty_row(6, 'Tidak ada aktivitas yang sesuai dengan filter.') }}
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {{ render_pager(pager) }}
+</div>
+{% endblock %}

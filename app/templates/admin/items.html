@@ -1,0 +1,183 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon, stock_pill, empty_row, csrf %}
+{% block title %}Data Barang ATK &middot; {{ settings.app_name }}{% endblock %}
+{% block page_title %}Data Barang ATK{% endblock %}
+{% block page_subtitle %}Tambah, ubah, dan kelola barang persediaan{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h2>Data Barang ATK</h2>
+    <p>Kelola identitas barang, kategori, satuan, stok minimum, deskripsi, dan status aktif barang.</p>
+  </div>
+  <div class="page-actions">
+    <button type="button" class="btn" data-item-add>{{ icon('plus') }}Tambah Barang</button>
+  </div>
+</div>
+
+<div class="stats">
+  <div class="stat">
+    <span class="stat-icon">{{ icon('box') }}</span>
+    <div class="stat-body"><small>Jenis Barang</small><strong>{{ summary.total|int }}</strong></div>
+  </div>
+  <div class="stat gold">
+    <span class="stat-icon">{{ icon('stock') }}</span>
+    <div class="stat-body"><small>Total Stok</small><strong>{{ summary.total_stock|int|angka }}</strong></div>
+  </div>
+  <div class="stat yellow">
+    <span class="stat-icon">{{ icon('alert') }}</span>
+    <div class="stat-body"><small>Stok Menipis</small><strong>{{ summary.low|int }}</strong></div>
+  </div>
+  <div class="stat red">
+    <span class="stat-icon">{{ icon('x-circle') }}</span>
+    <div class="stat-body"><small>Stok Habis</small><strong>{{ summary.out_of_stock|int }}</strong></div>
+  </div>
+</div>
+
+<div class="panel">
+  <form method="get" action="{{ url_for('admin.items') }}" class="filter-bar">
+    <div class="field wide">
+      <label for="itemQ">Cari Barang</label>
+      <input id="itemQ" name="q" type="search" value="{{ q }}" maxlength="100" placeholder="Kode, nama, atau deskripsi barang">
+    </div>
+    <div class="field narrow">
+      <label for="itemFilterCat">Kategori</label>
+      <select id="itemFilterCat" name="kategori">
+        <option value="">Semua kategori</option>
+        {% for c in categories %}
+        <option value="{{ c.id }}"{% if category_id == c.id %} selected{% endif %}>{{ c.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field narrow">
+      <label for="itemFilterStatus">Status Barang</label>
+      <select id="itemFilterStatus" name="status">
+        <option value="semua"{% if status_filter == 'semua' %} selected{% endif %}>Semua status</option>
+        <option value="aman"{% if status_filter == 'aman' %} selected{% endif %}>Tersedia / Aman</option>
+        <option value="menipis"{% if status_filter == 'menipis' %} selected{% endif %}>Menipis</option>
+        <option value="habis"{% if status_filter == 'habis' %} selected{% endif %}>Habis</option>
+        <option value="nonaktif"{% if status_filter == 'nonaktif' %} selected{% endif %}>Nonaktif</option>
+      </select>
+    </div>
+    <div class="filter-actions">
+      <button type="submit" class="btn">{{ icon('filter') }}Terapkan</button>
+      <a class="btn light" href="{{ url_for('admin.items') }}">Reset</a>
+    </div>
+  </form>
+</div>
+
+<div class="panel">
+  <div class="panel-head">
+    <div>
+      <h3>Daftar Barang</h3>
+      <p class="panel-sub">Menampilkan {{ items|length }} barang. Klik Edit untuk mengubah data; stok hanya berubah melalui transaksi.</p>
+    </div>
+  </div>
+  <div class="tablewrap">
+    <table class="data">
+      <thead>
+        <tr><th>Kode</th><th>Nama Barang</th><th>Kategori</th><th>Satuan</th><th class="num">Stok</th><th class="num">Stok Min.</th><th>Status</th><th>Aksi</th></tr>
+      </thead>
+      <tbody>
+        {% for it in items %}
+        <tr>
+          <td><span class="cell-main">{{ it.code }}</span></td>
+          <td class="wrap" style="max-width:290px">
+            <span class="cell-main">{{ it.name }}</span>
+            {% if it.description %}<span class="cell-sub">{{ it.description }}</span>{% endif %}
+          </td>
+          <td>{{ it.category_name }}</td>
+          <td>{{ it.unit }}</td>
+          <td class="num"><b>{{ it.stock|angka }}</b></td>
+          <td class="num">{{ it.min_stock|angka }}</td>
+          <td>{{ stock_pill(it.availability) }}</td>
+          <td>
+            <div class="actions">
+              <button type="button" class="btn small light js-item-edit"
+                      data-code="{{ it.code }}" data-name="{{ it.name }}" data-category="{{ it.category_id }}"
+                      data-unit="{{ it.unit }}" data-min="{{ it.min_stock }}" data-description="{{ it.description or '' }}"
+                      data-active="{{ it.is_active }}" data-stock="{{ it.stock|angka }}"
+                      data-edit-url="{{ url_for('admin.item_edit', item_id=it.id) }}">{{ icon('edit') }}Edit</button>
+              <form method="post" action="{{ url_for('admin.item_delete', item_id=it.id) }}" class="inline-form" data-confirm="Hapus barang {{ it.code }} - {{ it.name }}? Barang yang sudah memiliki riwayat permintaan atau transaksi tidak dapat dihapus.">
+                {{ csrf() }}
+                <button type="submit" class="btn small red-outline">{{ icon('trash') }}Hapus</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        {{ empty_row(8, 'Tidak ada barang yang sesuai dengan filter. Tambahkan barang baru atau ubah filter pencarian.') }}
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block modals %}
+<dialog class="modal lg" id="itemModal" aria-labelledby="itemModalTitle">
+  <form method="post" action="{{ url_for('admin.item_create') }}" id="itemForm" data-create-url="{{ url_for('admin.item_create') }}" novalidate>
+    {{ csrf() }}
+    <div class="modal-head">
+      <div>
+        <h3 id="itemModalTitle">Tambah Barang</h3>
+        <small>Kode barang harus unik. Stok awal dicatat sebagai transaksi barang masuk.</small>
+      </div>
+      <button type="button" class="modal-close" data-modal-close aria-label="Tutup">{{ icon('x') }}</button>
+    </div>
+    <div class="modal-body">
+      <div class="formgrid">
+        <div class="field">
+          <label for="itemCode">Kode Barang <span class="req">*</span></label>
+          <input id="itemCode" name="code" required maxlength="30" placeholder="Contoh: ATK-013" value="{{ next_code }}" autocomplete="off">
+          <span class="field-hint">2&ndash;30 karakter: huruf, angka, titik, garis bawah, atau strip.</span>
+        </div>
+        <div class="field">
+          <label for="itemName">Nama Barang <span class="req">*</span></label>
+          <input id="itemName" name="name" required maxlength="150" placeholder="Nama lengkap barang">
+        </div>
+        <div class="field">
+          <label for="itemCategory">Kategori <span class="req">*</span></label>
+          <select id="itemCategory" name="category_id" required>
+            <option value="">&mdash; Pilih kategori &mdash;</option>
+            {% for c in categories %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label for="itemUnit">Satuan <span class="req">*</span></label>
+          <input id="itemUnit" name="unit" required maxlength="30" list="unitSuggestions" placeholder="Contoh: Rim, Kotak, Pcs">
+          <datalist id="unitSuggestions">
+            <option value="Pcs"><option value="Rim"><option value="Kotak"><option value="Pak"><option value="Buah"><option value="Botol"><option value="Lembar"><option value="Set"><option value="Roll">
+          </datalist>
+        </div>
+        <div class="field">
+          <label for="itemMinStock">Stok Minimum <span class="req">*</span></label>
+          <input id="itemMinStock" name="min_stock" type="number" min="0" step="1" value="0" required inputmode="numeric">
+          <span class="field-hint">Sistem memberi peringatan bila stok &le; nilai ini.</span>
+        </div>
+        <div class="field" id="itemStockGroup">
+          <label for="itemStock">Stok Awal <span class="req">*</span></label>
+          <input id="itemStock" name="stock" type="number" min="0" step="1" value="0" required inputmode="numeric">
+          <span class="field-hint">Bila lebih dari 0, sistem otomatis mencatat transaksi barang masuk &ldquo;Saldo awal&rdquo;.</span>
+        </div>
+        <div class="field hidden" id="itemStockCurrent">
+          <label>Stok Saat Ini</label>
+          <div class="panel-note" id="itemStockCurrentLabel" style="margin:0"></div>
+        </div>
+        <div class="field full">
+          <label for="itemDescription">Deskripsi Barang</label>
+          <textarea id="itemDescription" name="description" maxlength="1000" placeholder="Spesifikasi, ukuran, isi per kemasan, atau keterangan lain."></textarea>
+        </div>
+        <div class="field full">
+          <label class="check"><input type="checkbox" id="itemActive" name="is_active" value="1" checked> Barang aktif (dapat dilihat dan diminta pegawai)</label>
+          <span class="field-hint">Nonaktifkan barang bila tidak boleh diminta lagi, tetapi riwayatnya tetap ingin disimpan.</span>
+        </div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn light" data-modal-close>Batal</button>
+      <button type="submit" class="btn">{{ icon('check') }}Simpan Barang</button>
+    </div>
+  </form>
+</dialog>
+{% endblock %}

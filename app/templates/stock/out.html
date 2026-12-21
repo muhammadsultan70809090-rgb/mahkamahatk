@@ -1,0 +1,175 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon, status_pill, empty_row, csrf %}
+{% block title %}Barang Keluar &middot; {{ settings.app_name }}{% endblock %}
+{% block page_title %}Barang Keluar / Penyerahan{% endblock %}
+{% block page_subtitle %}Catat penyerahan barang untuk permintaan yang disetujui{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h2>Barang Keluar &amp; Penyerahan</h2>
+    <p>Serahkan barang untuk permintaan yang sudah disetujui dan diproses. Stok berkurang otomatis saat penyerahan dicatat.</p>
+  </div>
+  <div class="page-actions">
+    {% if can('stock.manage') %}<a class="btn outline" href="{{ url_for('stock.index') }}">{{ icon('stock') }}Manajemen Stok</a>{% endif %}
+    {% if can('stock.history') %}<a class="btn outline" href="{{ url_for('stock.history', jenis='OUT') }}">{{ icon('history') }}Riwayat Keluar</a>{% endif %}
+  </div>
+</div>
+
+<div class="alert info">
+  {{ icon('info') }}
+  <div><strong>Alur penyerahan:</strong> permintaan <b>Disetujui</b> &rarr; klik <b>Siapkan Barang</b> (status menjadi <b>Diproses</b>) &rarr; periksa stok &rarr; catat penyerahan &rarr; status menjadi <b>Selesai</b>. Persetujuan saja tidak mengurangi stok.</div>
+</div>
+
+<div class="panel">
+  <div class="panel-head">
+    <div>
+      <h3>Permintaan Siap Diserahkan</h3>
+      <p class="panel-sub">{{ ready_count }} permintaan berstatus Disetujui atau Diproses.</p>
+    </div>
+  </div>
+  <div class="tablewrap">
+    <table class="data">
+      <thead><tr><th>Permintaan</th><th>Pemohon</th><th>Daftar Barang</th><th>Status &amp; Ketersediaan</th><th>Aksi</th></tr></thead>
+      <tbody>
+        {% for r in ready %}
+        <tr{% if selected and selected.id == r.id %} style="background:#f1f8f3"{% endif %}>
+          <td><a class="cell-main" href="{{ url_for('admin.request_detail', request_id=r.id) }}">{{ r.code }}</a><span class="cell-sub">{{ r.request_date|tanggal }} &middot; {{ r.item_count }} jenis</span></td>
+          <td><span class="cell-main">{{ r.applicant_name }}</span><span class="cell-sub">{{ r.unit_name or '-' }}</span></td>
+          <td class="wrap"><div class="item-lines">{% for it in r['items'] %}<div class="item-line"><span>{{ it.item_name }}</span><b>&times; {{ it.quantity }} {{ it.unit }}</b></div>{% else %}<span class="muted">-</span>{% endfor %}</div><span class="cell-sub">Total {{ r.total_qty|angka }} unit</span></td>
+          <td>
+            {{ status_pill(r.status) }}
+            <div style="margin-top:5px">
+              {% if r.shortage_lines|int > 0 %}<span class="pill red"><span class="pill-dot"></span>{{ r.shortage_lines }} barang kurang</span>
+              {% else %}<span class="pill green"><span class="pill-dot"></span>Stok cukup</span>{% endif %}
+            </div>
+          </td>
+          <td>
+            <div class="actions">
+              {% if r.status == 'Disetujui' %}
+                {% if can('requests.process') %}
+                <form method="post" action="{{ url_for('admin.request_process', request_id=r.id) }}" class="inline-form" data-confirm="Tandai permintaan {{ r.code }} sebagai Diproses dan mulai penyiapan barang?">
+                  {{ csrf() }}
+                  <input type="hidden" name="next" value="{{ url_for('stock.stock_out', request_id=r.id) }}">
+                  <button type="submit" class="btn small">{{ icon('package') }}Siapkan Barang</button>
+                </form>
+                {% else %}
+                <span class="muted small">Perlu izin proses penyiapan</span>
+                {% endif %}
+              {% else %}
+              <a class="btn small {{ 'light' if not (selected and selected.id == r.id) else '' }}" href="{{ url_for('stock.stock_out', request_id=r.id) }}#formSerah">{{ icon('send') }}{{ 'Dibuka' if selected and selected.id == r.id else 'Pilih / Serahkan' }}</a>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        {{ empty_row(5, 'Tidak ada permintaan yang siap diserahkan. Permintaan harus disetujui pejabat terlebih dahulu.') }}
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if selected %}
+<div class="panel" id="formSerah" style="scroll-margin-top:86px;border-color:#cfe2d6">
+  <div class="panel-head">
+    <div>
+      <h3>Form Penyerahan &mdash; {{ selected.code }}</h3>
+      <p class="panel-sub">{{ selected.applicant_name }} &middot; {{ selected.unit_name or '-' }} &middot; {{ status_pill(selected.status) }}</p>
+    </div>
+    <a class="btn small outline" href="{{ url_for('admin.request_detail', request_id=selected.id) }}">{{ icon('eye') }}Detail Permintaan</a>
+  </div>
+
+  {% set shortage = selected_details|selectattr('stock_enough', 'equalto', false)|list %}
+  <div class="tablewrap mb-12">
+    <table class="data">
+      <thead><tr><th>Kode</th><th>Nama Barang</th><th class="num">Jumlah Diminta</th><th class="num">Stok Saat Ini</th><th>Ketersediaan</th></tr></thead>
+      <tbody>
+        {% for d in selected_details %}
+        <tr>
+          <td>{{ d.item_code }}</td>
+          <td class="wrap"><span class="cell-main">{{ d.item_name }}</span></td>
+          <td class="num"><b>{{ d.quantity }}</b> {{ d.unit }}</td>
+          <td class="num">{{ d.stock }} {{ d.unit }}</td>
+          <td>{% if d.stock_enough %}<span class="pill green"><span class="pill-dot"></span>Cukup</span>{% else %}<span class="pill red"><span class="pill-dot"></span>Kurang {{ d.quantity - d.stock }} {{ d.unit }}</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if selected.status == 'Disetujui' %}
+    <div class="alert warn">
+      {{ icon('alert') }}
+      <span>Permintaan ini sudah disetujui, tetapi belum ditandai sedang disiapkan. {% if can('requests.process') %}Klik <b>Siapkan Barang</b> pada tabel di atas terlebih dahulu.{% else %}Minta admin perlengkapan dengan izin proses penyiapan untuk menandainya Diproses.{% endif %}</span>
+    </div>
+  {% elif shortage %}
+    <div class="alert err mb-0">
+      {{ icon('x-circle') }}
+      <span><strong>Penyerahan belum dapat dilakukan.</strong> Stok beberapa barang belum mencukupi. Catat barang masuk terlebih dahulu, lalu muat ulang halaman ini. Tidak ada stok yang dikurangi sampai seluruh barang tersedia.</span>
+    </div>
+  {% else %}
+    <form method="post" action="{{ url_for('stock.handover', request_id=selected.id) }}" data-confirm="Serahkan seluruh barang untuk permintaan {{ selected.code }}? Stok akan berkurang otomatis dan status menjadi Selesai.">
+      {{ csrf() }}
+      <input type="hidden" name="form_token" value="{{ handover_token }}">
+      <div class="formgrid-3">
+        <div class="field">
+          <label for="outRecipient">Nama Penerima <span class="req">*</span></label>
+          <input id="outRecipient" name="recipient" required maxlength="100" value="{{ selected.applicant_name }}">
+          <span class="field-hint">Nama pegawai yang menerima barang.</span>
+        </div>
+        <div class="field">
+          <label for="outUnit">Unit Kerja Penerima <span class="req">*</span></label>
+          <select id="outUnit" name="unit_id" required>
+            <option value="">&mdash; Pilih unit kerja &mdash;</option>
+            {% for u in units %}<option value="{{ u.id }}"{% if selected.unit_id == u.id %} selected{% endif %}>{{ u.name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label for="outDate">Tanggal Keluar <span class="req">*</span></label>
+          <input id="outDate" name="trx_date" type="date" required max="{{ max_date }}" value="{{ max_date }}">
+          <span class="field-hint">Tidak boleh melebihi hari ini.</span>
+        </div>
+        <div class="field full">
+          <label for="outNotes">Keterangan <span class="muted" style="font-weight:500">(opsional)</span></label>
+          <textarea id="outNotes" name="notes" maxlength="500" placeholder="Contoh: Diserahkan langsung di gudang ATK."></textarea>
+        </div>
+      </div>
+      <div class="actions">
+        <button type="submit" class="btn large">{{ icon('send') }}Serahkan Barang &amp; Selesaikan</button>
+        <a class="btn light" href="{{ url_for('stock.stock_out') }}">Batal</a>
+      </div>
+      <p class="field-hint mt-12" style="margin-bottom:0">Petugas yang menyerahkan: <b>{{ current_user.full_name }}</b>. Semua barang diserahkan sekaligus dalam satu transaksi database.</p>
+    </form>
+  {% endif %}
+</div>
+{% endif %}
+
+<div class="panel">
+  <div class="panel-head">
+    <div>
+      <h3>Barang Keluar Terbaru</h3>
+      <p class="panel-sub">Delapan transaksi penyerahan terakhir.</p>
+    </div>
+    {% if can('stock.history') %}<a class="btn small outline" href="{{ url_for('stock.history', jenis='OUT') }}">Lihat semua {{ icon('chevron-right') }}</a>{% endif %}
+  </div>
+  <div class="tablewrap">
+    <table class="data">
+      <thead><tr><th>ID Transaksi</th><th>Nama Barang</th><th class="num">Jumlah</th><th>Penerima</th><th>ID Permintaan</th></tr></thead>
+      <tbody>
+        {% for t in latest_out %}
+        <tr>
+          <td><span class="cell-main">{{ t.trx_code }}</span><span class="cell-sub">{{ t.trx_date|tanggal }}</span></td>
+          <td class="wrap"><span class="cell-main">{{ t.item_name }}</span></td>
+          <td class="num"><b>-{{ t.quantity }}</b> {{ t.unit }}</td>
+          <td class="wrap"><span class="cell-main">{{ t.recipient or '-' }}</span><span class="cell-sub">{{ t.unit_name or '-' }}</span></td>
+          <td><span class="cell-main">{{ t.request_code or '-' }}</span><span class="cell-sub">Petugas: {{ t.officer_name }}</span></td>
+        </tr>
+        {% else %}
+        {{ empty_row(5, 'Belum ada transaksi barang keluar.') }}
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

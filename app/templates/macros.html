@@ -1,0 +1,52 @@
+{# Komponen tampilan yang dipakai ulang di banyak halaman #}
+
+{% macro icon(name, cls='ico') -%}
+<svg class="{{ cls }}" aria-hidden="true" focusable="false"><use href="#i-{{ name }}"></use></svg>
+{%- endmacro %}
+
+{% macro status_pill(status) -%}
+{% set cls = {'Pending': 'yellow', 'Disetujui': 'blue', 'Ditolak': 'red', 'Diproses': 'purple', 'Selesai': 'green'}.get(status, 'gray') %}
+<span class="pill {{ cls }}"><span class="pill-dot"></span>{{ status }}</span>
+{%- endmacro %}
+
+{% macro stock_pill(availability) -%}
+{% set cls = {'Tersedia': 'green', 'Aman': 'green', 'Menipis': 'yellow', 'Habis': 'red', 'Nonaktif': 'gray'}.get(availability, 'gray') %}
+<span class="pill {{ cls }}"><span class="pill-dot"></span>{{ availability }}</span>
+{%- endmacro %}
+
+{% macro empty_row(colspan, text='Belum ada data.') -%}
+<tr><td colspan="{{ colspan }}" class="empty">{{ text }}</td></tr>
+{%- endmacro %}
+
+{% macro request_items(items) -%}
+{% if items %}
+<div class="item-lines">
+  {% for it in items %}
+  <div class="item-line"><span>{{ it.item_name }}</span><b>&times; {{ it.quantity }} {{ it.unit }}</b></div>
+  {% endfor %}
+</div>
+{% else %}<span class="muted">-</span>{% endif %}
+{%- endmacro %}
+
+{% macro pager(pager) -%}
+{% if pager and pager.total > 0 %}
+<div class="pager no-print">
+  <span class="pager-info">Menampilkan {{ pager.start }}&ndash;{{ pager.end }} dari {{ pager.total }} data</span>
+  {% if pager.pages > 1 %}
+  <nav class="pager-nav" aria-label="Navigasi halaman">
+    {% if pager.prev_url %}<a class="page-btn" href="{{ pager.prev_url }}" aria-label="Halaman sebelumnya">&lsaquo;</a>{% else %}<span class="page-btn disabled" aria-hidden="true">&lsaquo;</span>{% endif %}
+    {% for link in pager.links %}
+      {% if link.num is none %}<span class="page-gap">&hellip;</span>
+      {% elif link.current %}<span class="page-btn current" aria-current="page">{{ link.num }}</span>
+      {% else %}<a class="page-btn" href="{{ link.url }}">{{ link.num }}</a>{% endif %}
+    {% endfor %}
+    {% if pager.next_url %}<a class="page-btn" href="{{ pager.next_url }}" aria-label="Halaman berikutnya">&rsaquo;</a>{% else %}<span class="page-btn disabled" aria-hidden="true">&rsaquo;</span>{% endif %}
+  </nav>
+  {% endif %}
+</div>
+{% endif %}
+{%- endmacro %}
+
+{% macro csrf() -%}
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+{%- endmacro %}

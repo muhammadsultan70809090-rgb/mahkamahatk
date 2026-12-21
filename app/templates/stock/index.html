@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon, stock_pill, empty_row %}
+{% block title %}Manajemen Stok &middot; {{ settings.app_name }}{% endblock %}
+{% block page_title %}Manajemen Stok{% endblock %}
+{% block page_subtitle %}Pantau persediaan, stok minimum, dan peringatan stok{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h2>Manajemen Stok ATK</h2>
+    <p>Pantau stok seluruh barang. Stok bertambah melalui transaksi barang masuk dan berkurang hanya saat barang diserahkan kepada pegawai.</p>
+  </div>
+  <div class="page-actions">
+    {% if can('stock.in') %}<a class="btn" href="{{ url_for('stock.stock_in') }}">{{ icon('arrow-down') }}Barang Masuk</a>{% endif %}
+    {% if can('stock.out') %}<a class="btn outline" href="{{ url_for('stock.stock_out') }}">{{ icon('arrow-up') }}Barang Keluar</a>{% endif %}
+    {% if can('stock.history') %}<a class="btn outline" href="{{ url_for('stock.history') }}">{{ icon('repeat') }}Riwayat Transaksi</a>{% endif %}
+  </div>
+</div>
+
+<div class="stats">
+  <div class="stat">
+    <span class="stat-icon">{{ icon('box') }}</span>
+    <div class="stat-body"><small>Jenis Barang Aktif</small><strong>{{ summary.active_items|int }}</strong><span class="stat-note">Dari {{ summary.total_items|int }} barang terdaftar</span></div>
+  </div>
+  <div class="stat gold">
+    <span class="stat-icon">{{ icon('stock') }}</span>
+    <div class="stat-body"><small>Total Stok</small><strong>{{ summary.total_stock|int|angka }}</strong><span class="stat-note">Akumulasi seluruh barang</span></div>
+  </div>
+  <div class="stat yellow">
+    <span class="stat-icon">{{ icon('alert') }}</span>
+    <div class="stat-body"><small>Stok Menipis</small><strong>{{ summary.low_stock|int }}</strong><span class="stat-note">Perlu segera ditambah</span></div>
+  </div>
+  <div class="stat red">
+    <span class="stat-icon">{{ icon('x-circle') }}</span>
+    <div class="stat-body"><small>Stok Habis</small><strong>{{ summary.out_of_stock|int }}</strong><span class="stat-note">Tidak dapat diminta</span></div>
+  </div>
+</div>
+
+{% if summary.out_of_stock|int > 0 or summary.low_stock|int > 0 %}
+<div class="alert warn">
+  {{ icon('alert') }}
+  <div>
+    <strong>Peringatan persediaan:</strong>
+    {{ summary.out_of_stock|int }} barang habis dan {{ summary.low_stock|int }} barang berada pada atau di bawah stok minimum.
+    Segera catat barang masuk bila barang tersedia.
+  </div>
+</div>
+{% endif %}
+
+<div class="panel">
+  <div class="panel-head">
+    <div>
+      <h3>Stok Seluruh Barang</h3>
+      <p class="panel-sub">Barang habis dan menipis ditampilkan paling atas. Stok tidak dapat diubah langsung dari tabel ini.</p>
+    </div>
+  </div>
+  <div class="tablewrap">
+    <table class="data">
+      <thead><tr><th>Barang</th><th class="num">Stok / Minimum</th><th>Status</th><th>Keterangan</th><th>Aksi</th></tr></thead>
+      <tbody>
+        {% for it in items %}
+        <tr>
+          <td class="wrap" style="max-width:260px"><span class="cell-main">{{ it.name }}</span><span class="cell-sub">{{ it.code }} &middot; {{ it.category_name }}</span></td>
+          <td class="num"><b>{{ it.stock|angka }}</b> {{ it.unit }}<span class="cell-sub">Min. {{ it.min_stock|angka }} {{ it.unit }}</span></td>
+          <td>{{ stock_pill(it.availability) }}</td>
+          <td class="wrap">
+            {% if it.availability == 'Habis' %}Stok habis &mdash; segera catat barang masuk.
+            {% elif it.availability == 'Menipis' %}Stok menipis &mdash; di bawah atau sama dengan minimum.
+            {% elif it.availability == 'Nonaktif' %}Barang nonaktif, tidak dapat diminta.
+            {% else %}Stok aman.{% endif %}
+          </td>
+          <td>
+            {% if can('stock.in') and it.is_active %}
+            <a class="btn small light" href="{{ url_for('stock.stock_in', item_id=it.id) }}">{{ icon('arrow-down') }}Tambah Stok</a>
+            {% else %}<span class="muted small">-</span>{% endif %}
+          </td>
+        </tr>
+        {% else %}
+        {{ empty_row(5, 'Belum ada barang terdaftar.') }}
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

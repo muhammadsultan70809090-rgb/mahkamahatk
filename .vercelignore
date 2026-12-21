@@ -1,0 +1,13 @@
+# Berkas yang tidak perlu diunggah ke Vercel
+.venv/
+venv/
+.env
+instance/
+tests/
+docs/
+database/
+*.log
+*.pid
+__pycache__/
+*.py[cod]
+.pytest_cache/

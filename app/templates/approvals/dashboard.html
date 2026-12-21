@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon, status_pill, request_items, empty_row %}
+{% block title %}Dashboard Persetujuan &middot; {{ settings.app_name }}{% endblock %}
+{% block page_title %}Dashboard Pejabat / Penyetuju{% endblock %}
+{% block page_subtitle %}Pemeriksaan dan keputusan permintaan ATK{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h2>Dashboard Persetujuan ATK</h2>
+    <p>Periksa permintaan yang menunggu keputusan dan pantau riwayat keputusan yang pernah Anda berikan.</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn outline" href="{{ url_for('approvals.history') }}">{{ icon('history') }}Riwayat Persetujuan</a>
+    <a class="btn" href="{{ url_for('approvals.pending') }}">{{ icon('check-circle') }}Menunggu Persetujuan</a>
+  </div>
+</div>
+
+<div class="stats">
+  <div class="stat yellow">
+    <span class="stat-icon">{{ icon('history') }}</span>
+    <div class="stat-body"><small>Menunggu Persetujuan</small><strong>{{ stats.pending|int }}</strong><span class="stat-note">Seluruh permintaan Pending</span></div>
+  </div>
+  <div class="stat blue">
+    <span class="stat-icon">{{ icon('check-circle') }}</span>
+    <div class="stat-body"><small>Permintaan Disetujui</small><strong>{{ stats.approved|int }}</strong><span class="stat-note">Total keputusan setuju</span></div>
+  </div>
+  <div class="stat red">
+    <span class="stat-icon">{{ icon('x-circle') }}</span>
+    <div class="stat-body"><small>Permintaan Ditolak</small><strong>{{ stats.rejected|int }}</strong><span class="stat-note">Total keputusan tolak</span></div>
+  </div>
+  <div class="stat">
+    <span class="stat-icon">{{ icon('shield') }}</span>
+    <div class="stat-body"><small>Keputusan Saya</small><strong>{{ stats.my_decisions|int }}</strong><span class="stat-note">Atas nama {{ current_user.full_name }}</span></div>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-head">
+    <div>
+      <h3>Perlu Diperiksa</h3>
+      <p class="panel-sub">Lima permintaan Pending yang paling lama menunggu.</p>
+    </div>
+    <a class="btn small outline" href="{{ url_for('approvals.pending') }}">Semua {{ icon('chevron-right') }}</a>
+  </div>
+  <div class="tablewrap">
+    <table class="data">
+      <thead><tr><th>Permintaan</th><th>Pemohon</th><th>Daftar Barang</th><th>Ketersediaan</th><th>Aksi</th></tr></thead>
+      <tbody>
+        {% for r in pending %}
+        <tr>
+          <td><a class="cell-main" href="{{ url_for('admin.request_detail', request_id=r.id) }}">{{ r.code }}</a><span class="cell-sub">{{ r.request_date|tanggal }}</span></td>
+          <td><span class="cell-main">{{ r.applicant_name }}</span><span class="cell-sub">{{ r.unit_name or '-' }}</span></td>
+          <td class="wrap">{{ request_items(r['items']) }}<span class="cell-sub">Total {{ r.total_qty|angka }} unit</span></td>
+          <td>
+            {% if r.shortage_lines|int > 0 %}<span class="pill red"><span class="pill-dot"></span>Stok kurang</span>
+            {% else %}<span class="pill green"><span class="pill-dot"></span>Stok cukup</span>{% endif %}
+          </td>
+          <td><a class="btn small" href="{{ url_for('admin.request_detail', request_id=r.id) }}">{{ icon('eye') }}Periksa</a></td>
+        </tr>
+        {% else %}
+        {{ empty_row(5, 'Tidak ada permintaan yang menunggu persetujuan saat ini.') }}
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="alert info">
+  {{ icon('shield') }}
+  <div><strong>Kewenangan persetujuan.</strong> Hanya pengguna dengan izin <b>Menyetujui atau menolak permintaan</b> yang dapat memberi keputusan. Admin perlengkapan tidak otomatis memiliki kewenangan ini.</div>
+</div>
+
+<div class="panel">
+  <div class="panel-head">
+    <div>
+      <h3>Keputusan Terbaru Saya</h3>
+      <p class="panel-sub">Lima keputusan terakhir atas nama Anda.</p>
+    </div>
+    <a class="btn small outline" href="{{ url_for('approvals.history') }}">Riwayat</a>
+  </div>
+  <div class="tablewrap">
+    <table class="data">
+      <thead><tr><th>ID</th><th>Pemohon</th><th>Keputusan</th><th>Tanggal</th><th>Catatan</th></tr></thead>
+      <tbody>
+        {% for a in my_recent %}
+        <tr>
+          <td><a class="cell-main" href="{{ url_for('admin.request_detail', request_id=a.request_id) }}">{{ a.code }}</a></td>
+          <td>{{ a.applicant_name }}</td>
+          <td>{{ status_pill(a.decision) }}</td>
+          <td>{{ a.created_at|tanggal }}</td>
+          <td class="wrap" style="max-width:260px">{{ a.note or '-' }}</td>
+        </tr>
+        {% else %}
+        {{ empty_row(5, 'Anda belum memberikan keputusan.') }}
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

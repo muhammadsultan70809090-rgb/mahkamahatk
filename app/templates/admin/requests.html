@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon, status_pill, request_items, empty_row, pager as render_pager %}
+{% block title %}Permintaan ATK &middot; {{ settings.app_name }}{% endblock %}
+{% block page_title %}Permintaan ATK{% endblock %}
+{% block page_subtitle %}Seluruh pengajuan permintaan dari pegawai{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h2>Daftar Permintaan ATK</h2>
+    <p>Telusuri seluruh permintaan pegawai, filter berdasarkan status dan tanggal, lalu buka detail untuk memprosesnya.</p>
+  </div>
+</div>
+
+<div class="panel">
+  <form method="get" action="{{ url_for('admin.requests_list') }}" class="filter-bar">
+    <div class="field wide">
+      <label for="reqSearch">Cari Permintaan</label>
+      <input id="reqSearch" name="q" type="search" value="{{ q }}" maxlength="100" placeholder="ID, nama pegawai, NIP, unit kerja, atau keperluan">
+    </div>
+    <div class="field narrow">
+      <label for="reqFilterStatus">Status</label>
+      <select id="reqFilterStatus" name="status">
+        <option value="">Semua status</option>
+        {% for s in ['Pending', 'Disetujui', 'Ditolak', 'Diproses', 'Selesai'] %}
+        <option value="{{ s }}"{% if status == s %} selected{% endif %}>{{ s }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field narrow">
+      <label for="reqFrom">Dari Tanggal</label>
+      <input id="reqFrom" name="dari" type="date" value="{{ dari }}">
+    </div>
+    <div class="field narrow">
+      <label for="reqTo">Sampai Tanggal</label>
+      <input id="reqTo" name="sampai" type="date" value="{{ sampai }}">
+    </div>
+    <div class="filter-actions">
+      <button type="submit" class="btn">{{ icon('filter') }}Terapkan</button>
+      <a class="btn light" href="{{ url_for('admin.requests_list') }}">Reset</a>
+    </div>
+  </form>
+</div>
+
+<div class="panel">
+  <div class="panel-head">
+    <div>
+      <h3>Hasil Pencarian</h3>
+      <p class="panel-sub">Urut dari pengajuan terbaru. Klik ID permintaan untuk melihat detail dan riwayat.</p>
+    </div>
+  </div>
+  <div class="tablewrap">
+    <table class="data">
+      <thead>
+        <tr><th>Permintaan</th><th>Pemohon</th><th>Daftar Barang</th><th>Keperluan</th><th>Status</th><th>Aksi</th></tr>
+      </thead>
+      <tbody>
+        {% for r in requests %}
+        <tr>
+          <td><a class="cell-main" href="{{ url_for('admin.request_detail', request_id=r.id) }}">{{ r.code }}</a><span class="cell-sub">{{ r.request_date|tanggal }} &middot; {{ r.item_count }} jenis</span></td>
+          <td><span class="cell-main">{{ r.applicant_name }}</span><span class="cell-sub">NIP: {{ r.applicant_nip or '-' }} &middot; {{ r.unit_name or '-' }}</span></td>
+          <td class="wrap">{{ request_items(r['items']) }}<span class="cell-sub">Total {{ r.total_qty|angka }} unit</span></td>
+          <td class="wrap" style="max-width:220px">{{ r.purpose }}</td>
+          <td>{{ status_pill(r.status) }}</td>
+          <td><a class="btn small light" href="{{ url_for('admin.request_detail', request_id=r.id) }}">{{ icon('eye') }}Detail</a></td>
+        </tr>
+        {% else %}
+        {{ empty_row(6, 'Tidak ada permintaan yang sesuai dengan filter. Ubah kata kunci atau rentang tanggal.') }}
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {{ render_pager(pager) }}
+</div>
+{% endblock %}

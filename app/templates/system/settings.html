@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon, csrf %}
+{% block title %}Pengaturan Aplikasi &middot; {{ settings.app_name }}{% endblock %}
+{% block page_title %}Pengaturan Aplikasi{% endblock %}
+{% block page_subtitle %}Identitas aplikasi, logo resmi, dan informasi instansi{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h2>Pengaturan Aplikasi</h2>
+    <p>Kelola nama aplikasi, logo resmi Mahkamah Syar'iyah Jantho, informasi instansi, dan kontak yang ditampilkan pada aplikasi serta laporan.</p>
+  </div>
+  <div class="page-actions">
+    {% if can('units.manage') %}<a class="btn outline" href="{{ url_for('system.units') }}">{{ icon('building') }}Unit Kerja</a>{% endif %}
+    {% if can('roles.manage') %}<a class="btn outline" href="{{ url_for('system.roles') }}">{{ icon('shield') }}Hak Akses</a>{% endif %}
+  </div>
+</div>
+
+<div class="grid2">
+  <div class="panel">
+    <div class="panel-head">
+      <div>
+        <h3>Identitas Aplikasi &amp; Instansi</h3>
+        <p class="panel-sub">Perubahan disimpan permanen di tabel <code>settings</code>.</p>
+      </div>
+    </div>
+    <form method="post" action="{{ url_for('system.settings_page') }}">
+      {{ csrf() }}
+      <input type="hidden" name="action" value="general">
+      <div class="formgrid">
+        <div class="field">
+          <label for="setAppName">Nama Aplikasi <span class="req">*</span></label>
+          <input id="setAppName" name="app_name" required minlength="2" maxlength="80" value="{{ values.app_name }}">
+        </div>
+        <div class="field">
+          <label for="setTagline">Tagline Aplikasi</label>
+          <input id="setTagline" name="app_tagline" maxlength="150" value="{{ values.app_tagline }}">
+        </div>
+        <div class="field full">
+          <label for="setInstName">Nama Instansi <span class="req">*</span></label>
+          <input id="setInstName" name="institution_name" required minlength="2" maxlength="150" value="{{ values.institution_name }}">
+          <span class="field-hint">Ditampilkan di sidebar, halaman login, kop laporan PDF/Excel, dan halaman cetak.</span>
+        </div>
+        <div class="field full">
+          <label for="setAddress">Alamat Instansi</label>
+          <input id="setAddress" name="institution_address" maxlength="255" value="{{ values.institution_address }}" placeholder="Alamat kantor">
+        </div>
+        <div class="field">
+          <label for="setPhone">Telepon</label>
+          <input id="setPhone" name="institution_phone" maxlength="50" value="{{ values.institution_phone }}" placeholder="Nomor telepon kantor">
+        </div>
+        <div class="field">
+          <label for="setEmail">Email</label>
+          <input id="setEmail" name="institution_email" type="email" maxlength="150" value="{{ values.institution_email }}" placeholder="email@instansi.go.id">
+        </div>
+        <div class="field full">
+          <label for="setWebsite">Situs Web</label>
+          <input id="setWebsite" name="institution_website" maxlength="150" value="{{ values.institution_website }}" placeholder="https://...">
+        </div>
+        <div class="field full">
+          <label for="setFooter">Teks Footer Aplikasi</label>
+          <input id="setFooter" name="footer_text" maxlength="255" value="{{ values.footer_text }}">
+        </div>
+      </div>
+      <button type="submit" class="btn">{{ icon('check') }}Simpan Pengaturan</button>
+    </form>
+  </div>
+
+  <div class="stack">
+    <div class="panel">
+      <div class="panel-head">
+        <div>
+          <h3>Logo Aplikasi</h3>
+          <p class="panel-sub">Logo resmi digunakan pada halaman login, sidebar, dan laporan.</p>
+        </div>
+      </div>
+      <div class="logo-settings">
+        <img class="logo-preview" id="logoPreview" src="{{ logo_url }}" alt="Pratinjau logo aplikasi">
+        <div class="logo-settings-body">
+          <form method="post" action="{{ url_for('system.settings_page') }}" enctype="multipart/form-data">
+            {{ csrf() }}
+            <input type="hidden" name="action" value="logo">
+            <div class="field">
+              <label for="logoFile">Unggah Logo Baru</label>
+              <input id="logoFile" name="logo" type="file" accept="image/png,image/jpeg,image/webp" required>
+              <span class="field-hint">Format PNG, JPG, atau WEBP. Ukuran maksimal 2 MB, minimal 32 &times; 32 piksel. Gambar disimpan sebagai PNG dan diperkecil hingga maksimal 1000 piksel.</span>
+            </div>
+            <button type="submit" class="btn">{{ icon('upload') }}Unggah Logo</button>
+          </form>
+          <form method="post" action="{{ url_for('system.settings_page') }}" class="mt-12" data-confirm="Kembalikan logo aplikasi ke logo resmi bawaan Mahkamah Syar'iyah Jantho?">
+            {{ csrf() }}
+            <input type="hidden" name="action" value="logo_reset">
+            <button type="submit" class="btn light">{{ icon('refresh') }}Kembalikan Logo Resmi Bawaan</button>
+          </form>
+          <p class="field-hint mt-12" style="margin-bottom:0">Lokasi logo saat ini: <code>{{ values.logo_path }}</code></p>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3>Catatan Keamanan</h3>
+      <ul style="margin:10px 0 0;padding-left:19px;color:#4d6054;font-size:12.5px;line-height:1.7">
+        <li>Logo bawaan berasal dari berkas HTML MahkamahJanthoATK yang diberikan.</li>
+        <li>Berkas unggahan divalidasi sebagai gambar sebelum disimpan.</li>
+        <li>Hak akses, pengguna, dan kata sandi dikelola di menu terpisah.</li>
+        <li>Gunakan password yang kuat dan unik untuk setiap administrator.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}

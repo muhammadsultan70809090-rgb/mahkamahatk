@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon, empty_row, csrf %}
+{% block title %}Kategori Barang &middot; {{ settings.app_name }}{% endblock %}
+{% block page_title %}Kategori Barang{% endblock %}
+{% block page_subtitle %}Kelola pengelompokan barang ATK{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h2>Kategori Barang</h2>
+    <p>Kategori menghubungkan setiap barang dengan kelompoknya. Kategori yang masih memiliki barang tidak dapat dihapus.</p>
+  </div>
+  <div class="page-actions">
+    <button type="button" class="btn" data-cat-add>{{ icon('plus') }}Tambah Kategori</button>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-head">
+    <div>
+      <h3>Daftar Kategori</h3>
+      <p class="panel-sub">Total {{ categories|length }} kategori. Jumlah barang dihitung dari seluruh barang pada kategori tersebut.</p>
+    </div>
+  </div>
+  <div class="tablewrap">
+    <table class="data">
+      <thead><tr><th>Nama Kategori</th><th>Deskripsi</th><th class="num">Jumlah Barang</th><th class="num">Barang Aktif</th><th class="num">Total Stok</th><th>Aksi</th></tr></thead>
+      <tbody>
+        {% for c in categories %}
+        <tr>
+          <td><span class="cell-main">{{ c.name }}</span></td>
+          <td class="wrap" style="max-width:330px">{{ c.description or '-' }}</td>
+          <td class="num"><b>{{ c.item_count|int }}</b></td>
+          <td class="num">{{ c.active_count|int }}</td>
+          <td class="num">{{ c.total_stock|int|angka }}</td>
+          <td>
+            <div class="actions">
+              <button type="button" class="btn small light js-cat-edit" data-name="{{ c.name }}" data-description="{{ c.description or '' }}" data-edit-url="{{ url_for('admin.category_edit', category_id=c.id) }}">{{ icon('edit') }}Edit</button>
+              <form method="post" action="{{ url_for('admin.category_delete', category_id=c.id) }}" class="inline-form" data-confirm="Hapus kategori {{ c.name }}? Kategori yang masih digunakan oleh barang tidak dapat dihapus.">
+                {{ csrf() }}
+                <button type="submit" class="btn small red-outline">{{ icon('trash') }}Hapus</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        {{ empty_row(6, 'Belum ada kategori. Tambahkan kategori pertama untuk mulai mengelompokkan barang.') }}
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block modals %}
+<dialog class="modal" id="categoryModal" aria-labelledby="categoryModalTitle">
+  <form method="post" action="{{ url_for('admin.category_create') }}" id="categoryForm" data-create-url="{{ url_for('admin.category_create') }}" novalidate>
+    {{ csrf() }}
+    <div class="modal-head">
+      <div>
+        <h3 id="categoryModalTitle">Tambah Kategori</h3>
+        <small>Nama kategori harus unik.</small>
+      </div>
+      <button type="button" class="modal-close" data-modal-close aria-label="Tutup">{{ icon('x') }}</button>
+    </div>
+    <div class="modal-body">
+      <div class="field">
+        <label for="catName">Nama Kategori <span class="req">*</span></label>
+        <input id="catName" name="name" required minlength="2" maxlength="100" placeholder="Contoh: Perlengkapan Kebersihan">
+      </div>
+      <div class="field">
+        <label for="catDescription">Deskripsi</label>
+        <textarea id="catDescription" name="description" maxlength="255" placeholder="Penjelasan singkat jenis barang dalam kategori ini."></textarea>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn light" data-modal-close>Batal</button>
+      <button type="submit" class="btn">{{ icon('check') }}Simpan Kategori</button>
+    </div>
+  </form>
+</dialog>
+{% endblock %}

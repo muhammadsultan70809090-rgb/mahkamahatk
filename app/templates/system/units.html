@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon, empty_row, csrf %}
+{% block title %}Unit Kerja &middot; {{ settings.app_name }}{% endblock %}
+{% block page_title %}Unit Kerja{% endblock %}
+{% block page_subtitle %}Kelola daftar bagian atau unit kerja instansi{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h2>Data Unit Kerja</h2>
+    <p>Unit kerja digunakan pada data pengguna, permintaan ATK, dan transaksi barang keluar.</p>
+  </div>
+  <div class="page-actions">
+    <button type="button" class="btn" data-unit-add>{{ icon('plus') }}Tambah Unit Kerja</button>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-head">
+    <div>
+      <h3>Daftar Unit Kerja</h3>
+      <p class="panel-sub">Unit yang masih digunakan oleh pengguna, permintaan, atau transaksi tidak dapat dihapus.</p>
+    </div>
+  </div>
+  <div class="tablewrap">
+    <table class="data">
+      <thead><tr><th>Nama Unit Kerja</th><th class="num">Pengguna</th><th class="num">Permintaan</th><th class="num">Transaksi</th><th>Aksi</th></tr></thead>
+      <tbody>
+        {% for un in units %}
+        <tr>
+          <td><span class="cell-main">{{ un.name }}</span></td>
+          <td class="num"><b>{{ un.user_count|int }}</b></td>
+          <td class="num">{{ un.request_count|int }}</td>
+          <td class="num">{{ un.trx_count|int }}</td>
+          <td>
+            <div class="actions">
+              <button type="button" class="btn small light js-unit-edit" data-name="{{ un.name }}" data-edit-url="{{ url_for('system.unit_edit', unit_id=un.id) }}">{{ icon('edit') }}Edit</button>
+              <form method="post" action="{{ url_for('system.unit_delete', unit_id=un.id) }}" class="inline-form" data-confirm="Hapus unit kerja {{ un.name }}? Unit yang masih digunakan oleh data lain tidak dapat dihapus.">
+                {{ csrf() }}
+                <button type="submit" class="btn small red-outline">{{ icon('trash') }}Hapus</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        {{ empty_row(5, 'Belum ada unit kerja. Tambahkan unit kerja pertama.') }}
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block modals %}
+<dialog class="modal sm" id="unitModal" aria-labelledby="unitModalTitle">
+  <form method="post" action="{{ url_for('system.unit_create') }}" id="unitForm" data-create-url="{{ url_for('system.unit_create') }}" novalidate>
+    {{ csrf() }}
+    <div class="modal-head">
+      <div>
+        <h3 id="unitModalTitle">Tambah Unit Kerja</h3>
+        <small>Nama unit kerja harus unik.</small>
+      </div>
+      <button type="button" class="modal-close" data-modal-close aria-label="Tutup">{{ icon('x') }}</button>
+    </div>
+    <div class="modal-body">
+      <div class="field">
+        <label for="unitName">Nama Unit Kerja <span class="req">*</span></label>
+        <input id="unitName" name="name" required minlength="2" maxlength="120" placeholder="Contoh: Subbagian Keuangan">
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn light" data-modal-close>Batal</button>
+      <button type="submit" class="btn">{{ icon('check') }}Simpan Unit Kerja</button>
+    </div>
+  </form>
+</dialog>
+{% endblock %}

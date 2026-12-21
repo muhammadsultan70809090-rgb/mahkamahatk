@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon, empty_row %}
+{% block title %}Dashboard Administrator Sistem &middot; {{ settings.app_name }}{% endblock %}
+{% block page_title %}Dashboard Administrator Sistem{% endblock %}
+{% block page_subtitle %}Pemantauan pengguna, hak akses, dan aktivitas sistem{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h2>Dashboard Administrator Sistem</h2>
+    <p>Pantau akun pengguna, peran, unit kerja, konfigurasi aplikasi, dan aktivitas terbaru di {{ settings.app_name }}.</p>
+  </div>
+  <div class="page-actions">
+    {% if can('users.manage') %}<a class="btn" href="{{ url_for('system.users') }}">{{ icon('users') }}Kelola Pengguna</a>{% endif %}
+    {% if can('settings.manage') %}<a class="btn outline" href="{{ url_for('system.settings_page') }}">{{ icon('settings') }}Pengaturan</a>{% endif %}
+  </div>
+</div>
+
+<div class="stats">
+  <div class="stat">
+    <span class="stat-icon">{{ icon('users') }}</span>
+    <div class="stat-body"><small>Total Pengguna</small><strong>{{ stats.total_users|int }}</strong><span class="stat-note">Seluruh akun terdaftar</span></div>
+  </div>
+  <div class="stat">
+    <span class="stat-icon">{{ icon('check-circle') }}</span>
+    <div class="stat-body"><small>Pengguna Aktif</small><strong>{{ stats.active_users|int }}</strong><span class="stat-note">{{ stats.total_users|int - stats.active_users|int }} akun nonaktif</span></div>
+  </div>
+  <div class="stat gold">
+    <span class="stat-icon">{{ icon('shield') }}</span>
+    <div class="stat-body"><small>Peran Pengguna</small><strong>{{ stats.total_roles|int }}</strong><span class="stat-note">{{ stats.total_units|int }} unit kerja</span></div>
+  </div>
+  <div class="stat blue">
+    <span class="stat-icon">{{ icon('activity') }}</span>
+    <div class="stat-body"><small>Aktivitas Hari Ini</small><strong>{{ stats.today_logs|int }}</strong><span class="stat-note">Tercatat di log aktivitas</span></div>
+  </div>
+</div>
+
+<div class="panel">
+    <div class="panel-head">
+      <div>
+        <h3>Distribusi Pengguna per Peran</h3>
+        <p class="panel-sub">Jumlah akun dan akun aktif pada setiap peran.</p>
+      </div>
+      {% if can('roles.manage') %}<a class="btn small outline" href="{{ url_for('system.roles') }}">Atur Hak Akses {{ icon('chevron-right') }}</a>{% endif %}
+    </div>
+    <div class="tablewrap">
+      <table class="data">
+        <thead><tr><th>Peran</th><th>Kode Peran</th><th class="num">Total Akun</th><th class="num">Aktif</th><th>Proporsi Aktif</th></tr></thead>
+        <tbody>
+          {% for r in role_counts %}
+          {% set percent = ((r.active|int / r.total|int * 100)|round|int) if r.total|int > 0 else 0 %}
+          <tr>
+            <td><span class="cell-main">{{ r.name }}</span></td>
+            <td><span class="muted">{{ r.code }}</span></td>
+            <td class="num"><b>{{ r.total|int }}</b></td>
+            <td class="num">{{ r.active|int }}</td>
+            <td style="min-width:150px">
+              <div style="height:7px;background:#edf3ef;border-radius:20px;overflow:hidden" title="{{ percent }}% akun aktif">
+                <div style="height:100%;width:{{ percent }}%;background:linear-gradient(90deg,var(--g),#44a877);border-radius:20px"></div>
+              </div>
+              <span class="cell-sub">{{ percent }}% aktif</span>
+            </td>
+          </tr>
+          {% else %}
+          {{ empty_row(5, 'Belum ada peran pengguna.') }}
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head">
+      <div>
+        <h3>Aktivitas Terbaru</h3>
+        <p class="panel-sub">Delapan catatan aktivitas terakhir.</p>
+      </div>
+      {% if can('logs.view') %}<a class="btn small outline" href="{{ url_for('system.logs') }}">Semua Log</a>{% endif %}
+    </div>
+    <div class="tablewrap">
+      <table class="data">
+        <thead><tr><th>Waktu</th><th>Pengguna</th><th>Aksi</th><th>Deskripsi</th></tr></thead>
+        <tbody>
+          {% for log in recent_logs %}
+          <tr>
+            <td>{{ log.created_at|waktu }}</td>
+            <td><span class="cell-main">{{ log.username }}</span><span class="cell-sub">{{ log.role_code }}</span></td>
+            <td><span class="pill gray">{{ log.action.replace('_', ' ')|title }}</span></td>
+            <td class="wrap" style="max-width:280px">{{ log.description }}</td>
+          </tr>
+          {% else %}
+          {{ empty_row(4, 'Belum ada aktivitas tercatat.') }}
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endblock %}

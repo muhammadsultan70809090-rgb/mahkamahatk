@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon, stock_pill, csrf %}
+{% block title %}Katalog ATK &middot; {{ settings.app_name }}{% endblock %}
+{% block page_title %}Katalog Barang ATK{% endblock %}
+{% block page_subtitle %}Cari dan periksa ketersediaan barang persediaan{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h2>Katalog Barang ATK</h2>
+    <p>Lihat informasi barang, kategori, satuan, stok tersedia, dan status ketersediaan sebelum mengajukan permintaan.</p>
+  </div>
+  <div class="page-actions">
+    {% if can('request.create') %}<a class="btn" href="{{ url_for('employee.request_new') }}">{{ icon('plus') }}Ajukan Permintaan</a>{% endif %}
+    {% if can('request.view_own') %}<a class="btn outline" href="{{ url_for('employee.request_history') }}">{{ icon('history') }}Riwayat Saya</a>{% endif %}
+  </div>
+</div>
+
+<div class="panel">
+  <div class="category-chips" aria-label="Filter cepat kategori">
+    <a class="chip{% if not category_id %} active{% endif %}" href="{{ url_for('employee.catalog', q=q, status=status_filter) }}">Semua Kategori</a>
+    {% for cat in categories %}
+    <a class="chip{% if category_id == cat.id %} active{% endif %}" href="{{ url_for('employee.catalog', q=q, status=status_filter, kategori=cat.id) }}">{{ cat.name }} <small>{{ cat.item_count }}</small></a>
+    {% endfor %}
+  </div>
+  <form method="get" action="{{ url_for('employee.catalog') }}" class="filter-bar" role="search">
+    <div class="field wide">
+      <label for="catQ">Cari Barang</label>
+      <input id="catQ" name="q" type="search" value="{{ q }}" placeholder="Nama, kode, kategori, atau keterangan barang" maxlength="100">
+    </div>
+    <div class="field narrow">
+      <label for="catCategory">Kategori</label>
+      <select id="catCategory" name="kategori">
+        <option value="">Semua kategori</option>
+        {% for cat in categories %}
+        <option value="{{ cat.id }}"{% if category_id == cat.id %} selected{% endif %}>{{ cat.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field narrow">
+      <label for="catStatus">Status Ketersediaan</label>
+      <select id="catStatus" name="status">
+        <option value="semua"{% if status_filter == 'semua' %} selected{% endif %}>Semua status</option>
+        <option value="tersedia"{% if status_filter == 'tersedia' %} selected{% endif %}>Tersedia</option>
+        <option value="menipis"{% if status_filter == 'menipis' %} selected{% endif %}>Menipis</option>
+        <option value="habis"{% if status_filter == 'habis' %} selected{% endif %}>Habis</option>
+      </select>
+    </div>
+    <div class="filter-actions">
+      <button type="submit" class="btn">{{ icon('search') }}Cari</button>
+      <a class="btn light" href="{{ url_for('employee.catalog') }}">Reset</a>
+    </div>
+  </form>
+</div>
+
+<div class="panel-head">
+  <div>
+    <h3>Daftar Barang</h3>
+    <p class="panel-sub">Menampilkan {{ items|length }} dari {{ total_available }} barang aktif. Barang dengan stok habis tidak dapat diminta.</p>
+  </div>
+</div>
+
+{% if items %}
+<div class="catalog-grid">
+  {% for it in items %}
+  <article class="item-card">
+    <div class="item-card-top">
+      <span class="item-code">{{ it.code }}</span>
+      {{ stock_pill(it.availability) }}
+    </div>
+    <h4>{{ it.name }}</h4>
+    <span class="item-cat">{{ icon('layers', 'ico ico-sm') }}{{ it.category_name }}</span>
+    <div class="item-stock">
+      <strong>{{ it.stock }}</strong><span>{{ it.unit }} tersedia</span>
+    </div>
+    <p class="item-desc">{{ it.description or 'Tidak ada keterangan tambahan untuk barang ini.' }}</p>
+    <div class="item-card-foot">
+      <small>Min. stok {{ it.min_stock }} {{ it.unit }}</small>
+      <button type="button" class="btn small light js-item-detail"
+              data-code="{{ it.code }}" data-name="{{ it.name }}" data-category="{{ it.category_name }}"
+              data-unit="{{ it.unit }}" data-stock="{{ it.stock }}" data-min="{{ it.min_stock }}"
+              data-status="{{ it.availability }}" data-description="{{ it.description or '' }}"
+              data-updated="{{ it.updated_at|tanggal }}">
+        {{ icon('eye') }}Detail
+      </button>
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<div class="panel">
+  <div class="empty-state">
+    {{ icon('search') }}
+    <b>Barang tidak ditemukan</b>
+    Tidak ada barang yang sesuai dengan pencarian atau filter Anda.
+    <div class="mt-12"><a class="btn small outline" href="{{ url_for('employee.catalog') }}">Tampilkan semua barang</a></div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block modals %}
+<dialog class="modal" id="itemDetailModal" aria-labelledby="itemDetailTitle">
+  <div class="modal-head">
+    <div>
+      <h3 id="itemDetailTitle">Detail Barang ATK</h3>
+      <small id="detailCode">&nbsp;</small>
+    </div>
+    <button type="button" class="modal-close" data-modal-close aria-label="Tutup">{{ icon('x') }}</button>
+  </div>
+  <div class="modal-body">
+    <div class="panel-head">
+      <div>
+        <h3 id="detailName" style="color:var(--ink);font-size:16px">&nbsp;</h3>
+        <p class="panel-sub" id="detailCategory">&nbsp;</p>
+      </div>
+      <span class="pill" id="detailStatus">&nbsp;</span>
+    </div>
+    <div class="info-list">
+      <div class="info-item"><small>Satuan</small><div id="detailUnit">-</div></div>
+      <div class="info-item"><small>Stok Tersedia</small><div id="detailStock">-</div></div>
+      <div class="info-item"><small>Stok Minimum</small><div id="detailMin">-</div></div>
+      <div class="info-item"><small>Terakhir Diperbarui</small><div id="detailUpdated">-</div></div>
+      <div class="info-item full-span"><small>Keterangan Barang</small><div id="detailDesc">-</div></div>
+    </div>
+    <div class="panel-note mt-16">
+      {{ icon('info') }}
+      <span>Ketersediaan barang dapat berubah. Ajukan permintaan melalui menu <b>Ajukan Permintaan</b>; jumlah yang diminta tidak boleh melebihi stok tersedia.</span>
+    </div>
+  </div>
+  <div class="modal-foot">
+    {% if can('request.create') %}<a class="btn" href="{{ url_for('employee.request_new') }}">{{ icon('plus') }}Ajukan Permintaan</a>{% endif %}
+    <button type="button" class="btn light" data-modal-close>Tutup</button>
+  </div>
+</dialog>
+{% endblock %}

@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon, csrf %}
+{% block title %}Hak Akses &middot; {{ settings.app_name }}{% endblock %}
+{% block page_title %}Hak Akses &amp; Peran{% endblock %}
+{% block page_subtitle %}Atur izin setiap peran pengguna{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h2>Hak Akses Pengguna</h2>
+    <p>Setiap menu dan aksi di backend diperiksa berdasarkan izin peran. Perubahan berlaku pada permintaan pengguna berikutnya.</p>
+  </div>
+  <div class="page-actions">
+    {% if can('users.manage') %}<a class="btn outline" href="{{ url_for('system.users') }}">{{ icon('users') }}Manajemen Pengguna</a>{% endif %}
+  </div>
+</div>
+
+<div class="alert info">
+  {{ icon('shield') }}
+  <div><strong>Pemisahan kewenangan.</strong> Admin perlengkapan tidak otomatis dapat menyetujui permintaan. Izin persetujuan hanya dimiliki peran yang Anda centang pada kelompok <b>Persetujuan</b>. Izin inti Administrator Sistem tidak dapat dicabut agar sistem selalu dapat dikelola.</div>
+</div>
+
+{% for role in roles %}
+<div class="panel role-card">
+  <details class="role-details"{% if loop.first %} open{% endif %}>
+    <summary class="role-summary">
+      <div>
+        <h3 style="margin:0;color:var(--gd);font-size:15.5px">{{ role.name }}</h3>
+        <p class="panel-sub" style="margin:3px 0 0">{{ role.description or 'Tidak ada deskripsi.' }}</p>
+      </div>
+      <span class="summary-right">
+        <span class="pill gray">{{ role.code }}</span>
+        <span class="pill green">{{ role.user_count|int }} pengguna</span>
+        <span>{{ role.permission_set|length }} izin</span>
+        {{ icon('chevron-right', 'ico chev') }}
+      </span>
+    </summary>
+    <div class="role-body">
+      <form method="post" action="{{ url_for('system.role_update', role_id=role.id) }}">
+        {{ csrf() }}
+        <div class="perm-grid">
+          {% for group_name, perms in permission_groups %}
+          <div class="perm-group">
+            <h4>{{ group_name }}</h4>
+            {% for code, label in perms %}
+            {% set is_core = code in role.core_set %}
+            <label class="check{% if is_core %} core{% endif %}">
+              {% if is_core %}
+              <input type="checkbox" checked disabled>
+              <input type="hidden" name="permissions" value="{{ code }}">
+              {% else %}
+              <input type="checkbox" name="permissions" value="{{ code }}"{% if code in role.permission_set %} checked{% endif %}>
+              {% endif %}
+              <span>{{ label }}{% if is_core %} <span class="pill gold" style="margin-left:3px">Inti</span>{% endif %}</span>
+            </label>
+            {% endfor %}
+          </div>
+          {% endfor %}
+        </div>
+        <div class="actions mt-12">
+          <button type="submit" class="btn" data-confirm="Simpan perubahan hak akses untuk peran {{ role.name }}?">{{ icon('check') }}Simpan Hak Akses {{ role.name }}</button>
+        </div>
+      </form>
+    </div>
+  </details>
+</div>
+{% endfor %}
+{% endblock %}
