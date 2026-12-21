@@ -234,7 +234,7 @@ DB_HOST=<host-remote> DB_PORT=<port> DB_USER=<user> DB_PASSWORD=<password> DB_NA
 ```
 
 3. Impor repo di Vercel dengan Application Preset **Other** (root directory `./`).
-4. Buka **Environment Variables**, lalu isi: `SECRET_KEY` (nilai acak panjang), `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, dan `SESSION_COOKIE_SECURE=1`.
+4. Buka **Environment Variables**, lalu isi: `SECRET_KEY` (nilai acak panjang), `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `DB_SSL=1` (bila penyedia mewajibkan TLS), dan `SESSION_COOKIE_SECURE=1`.
 5. Klik **Deploy**. Semua URL diteruskan ke Flask melalui aturan rewrite.
 
 Batasan di Vercel:
