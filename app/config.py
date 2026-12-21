@@ -45,6 +45,10 @@ class Config:
     DB_USER = os.getenv("DB_USER", "root")
     DB_PASSWORD = os.getenv("DB_PASSWORD", "")
     DB_NAME = os.getenv("DB_NAME", "mahkamah_atk")
+    # Isi 1 bila server MySQL mewajibkan TLS (mis. penyedia database terkelola).
+    DB_SSL = os.getenv("DB_SSL", "0") == "1"
+    # Opsional: path sertifikat CA server database untuk verifikasi penuh.
+    DB_SSL_CA = os.getenv("DB_SSL_CA", "")
 
     HOST = os.getenv("HOST", "0.0.0.0")
     PORT = int(os.getenv("PORT", "5000"))

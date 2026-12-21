@@ -26,6 +26,13 @@ def make_connection(database: str | None = None):
     }
     if database:
         kwargs["database"] = database
+    if cfg.get("DB_SSL"):
+        # Penyedia MySQL remote (mis. Aiven, PlanetScale) mewajibkan koneksi TLS.
+        ssl_args: dict[str, Any] = {}
+        ca_path = (cfg.get("DB_SSL_CA") or "").strip()
+        if ca_path:
+            ssl_args["ca"] = ca_path
+        kwargs["ssl"] = ssl_args
     conn = pymysql.connect(**kwargs)
     with conn.cursor() as cur:
         cur.execute("SET time_zone = '+07:00'")
